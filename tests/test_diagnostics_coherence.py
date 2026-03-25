@@ -283,3 +283,32 @@ class WorstFamilyShareTests(SummaryCase):
         self.assertEqual(spread["worst_family"], "blank_annotation")
         self.assertEqual(spread["worst_family_issues"], 2)
         self.assertEqual(spread["worst_family_share_percent"], 66.7)
+
+
+class WorstSeverityShareTests(SummaryCase):
+    """Concentration within each severity's own queue."""
+
+    def test_clean_bundle_states_zero_severity_shares(self) -> None:
+        clean = self.summary()
+        self.assertEqual(clean["worst_error_family_share_percent"], 0.0)
+        self.assertEqual(clean["worst_warning_family_share_percent"], 0.0)
+
+    def test_worst_error_carries_its_whole_queue(self) -> None:
+        # One padded linked reference (the only error) beside
+        # two blank notes: the error queue is one family
+        # whole, however the warnings dilute the total share.
+        self.store.execute("CREATE TABLE scratch_queue (ticket_reference TEXT, note TEXT)")
+        self.store.execute("INSERT INTO scratch_queue VALUES (' TKT-1', ' '), ('TKT-2', ' ')")
+        mixed = self.summary()
+        self.assertEqual(mixed["worst_error_family"], "padded_linked_reference")
+        self.assertEqual(mixed["worst_error_family_share_percent"], 100.0)
+        self.assertEqual(mixed["worst_warning_family_share_percent"], 100.0)
+        self.assertEqual(mixed["worst_family_share_percent"], 66.7)
+
+    def test_spread_warnings_lower_only_the_warning_share(self) -> None:
+        self.store.execute("CREATE TABLE scratch_queues (note TEXT, owner TEXT)")
+        self.store.execute("INSERT INTO scratch_queues VALUES (' ', 'x'), (' ', 'y'), (' ', ' ')")
+        warned = self.summary()
+        self.assertEqual(warned["worst_warning_family"], "blank_annotation")
+        self.assertEqual(warned["worst_warning_family_share_percent"], 75.0)
+        self.assertEqual(warned["worst_error_family_share_percent"], 0.0)

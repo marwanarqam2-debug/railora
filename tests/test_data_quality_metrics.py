@@ -10,6 +10,10 @@ from railora_fixtures import ServiceTestCase
 
 
 class DataQualityMetricsTests(ServiceTestCase):
+    def assert_gauges(self, exposition: str, expected: dict[str, int]) -> None:
+        for check, value in expected.items():
+            self.assertIn(f'railora_data_quality_by_check{{check="{check}"}} {value}', exposition)
+
     def test_clean_database_publishes_zero_series(self) -> None:
         text = metrics_text(self.store)
         self.assertIn('railora_data_quality_issues{severity="error"} 0', text)
@@ -47,11 +51,10 @@ class DataQualityMetricsTests(ServiceTestCase):
         self.store.execute("CREATE TABLE scratch_gauges (ticket_reference TEXT, priority INTEGER)")
         self.store.execute("INSERT INTO scratch_gauges VALUES (' TKT-1', 0), ('TKT-2', 5)")
         exposition = metrics_text(self.store)
-        self.assertIn(
-            'railora_data_quality_by_check{check="padded_linked_reference"} 1', exposition
+        self.assert_gauges(
+            exposition,
+            {"padded_linked_reference": 1, "priority_out_of_range": 1, "malformed_checksum": 0},
         )
-        self.assertIn('railora_data_quality_by_check{check="priority_out_of_range"} 1', exposition)
-        self.assertIn('railora_data_quality_by_check{check="malformed_checksum"} 0', exposition)
 
     def test_spans_family_gauges_move_with_their_findings(self) -> None:
         self.store.execute(
@@ -59,11 +62,23 @@ class DataQualityMetricsTests(ServiceTestCase):
         )
         self.store.execute("INSERT INTO scratch_span_gauges VALUES (50000, ' aws'), (800, 'aws')")
         exposition = metrics_text(self.store)
-        self.assertIn(
-            'railora_data_quality_by_check{check="sight_distance_out_of_range"} 1', exposition
+        self.assert_gauges(
+            exposition,
+            {"sight_distance_out_of_range": 1, "padded_system": 1, "blank_system": 0},
         )
-        self.assertIn('railora_data_quality_by_check{check="padded_system"} 1', exposition)
-        self.assertIn('railora_data_quality_by_check{check="blank_system"} 0', exposition)
+
+    def test_ranges_family_gauges_move_with_their_findings(self) -> None:
+        self.store.execute(
+            "CREATE TABLE scratch_range_gauges (chainage_m INTEGER, condition_grade TEXT)"
+        )
+        self.store.execute(
+            "INSERT INTO scratch_range_gauges VALUES (5000000, ' poor'), (900, 'fair')"
+        )
+        exposition = metrics_text(self.store)
+        self.assert_gauges(
+            exposition,
+            {"chainage_out_of_range": 1, "padded_condition_grade": 1, "blank_condition_grade": 0},
+        )
 
 
 if __name__ == "__main__":

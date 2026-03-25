@@ -55,6 +55,13 @@ class DispatchCase(ServiceTestCase):
         self.assertEqual((status, payload["partial"], payload["check"]), (0, False, check))
         self.assertGreaterEqual(int(payload["warnings"]), 1)  # type: ignore[arg-type]
 
+    def answers_partial(self, ddl: str, rows: str, check: str, column: str) -> None:
+        status, payload = self.dispatch(ddl, rows, check)
+        found = payload["findings"]
+        assert isinstance(found, list)
+        self.assertEqual((status, payload["partial"]), (1, True))
+        self.assertEqual([f["column"] for f in found], [column])
+
     def diagnostics_summary(self, ddl: str, rows: str) -> tuple[int, dict[str, object]]:
         self.store.execute(ddl)
         self.store.execute(rows)
@@ -157,14 +164,12 @@ class FormFamilyDispatchTests(DispatchCase):
     """Form families through the parser: partial follows severity."""
 
     def test_invalid_boolean_cli_answers_partial(self) -> None:
-        status, payload = self.dispatch(
+        self.answers_partial(
             "CREATE TABLE cli_flags (refundable INTEGER, step_free INTEGER)",
             "INSERT INTO cli_flags VALUES (3, 1)",
             "invalid_boolean",
+            "refundable",
         )
-        findings = payload["findings"]
-        assert isinstance(findings, list)
-        self.assertEqual((status, [f["column"] for f in findings]), (1, ["refundable"]))
 
     def test_malformed_weekdays_cli_answers_partial(self) -> None:
         status, payload = self.dispatch(
@@ -194,14 +199,12 @@ class LinkFamilyDispatchTests(DispatchCase):
     """Link families through the parser: partial follows severity."""
 
     def test_padded_code_reference_cli_answers_partial(self) -> None:
-        status, payload = self.dispatch(
+        self.answers_partial(
             "CREATE TABLE cli_links (station_code TEXT, asset_code TEXT)",
             "INSERT INTO cli_links VALUES (' ALP', 'AST-9')",
             "padded_code_reference",
+            "station_code",
         )
-        findings = payload["findings"]
-        assert isinstance(findings, list)
-        self.assertEqual((status, [f["column"] for f in findings]), (1, ["station_code"]))
 
     def test_malformed_checksum_cli_warns_clean(self) -> None:
         status, payload = self.dispatch(
@@ -232,14 +235,12 @@ class DeclaredFamilyDispatchTests(DispatchCase):
     """Declared families through the parser: partial follows severity."""
 
     def test_blank_suffixed_status_cli_answers_partial(self) -> None:
-        status, payload = self.dispatch(
+        self.answers_partial(
             "CREATE TABLE cli_sub (remedial_status TEXT)",
             "INSERT INTO cli_sub VALUES (' ')",
             "blank_suffixed_status",
+            "remedial_status",
         )
-        found = payload["findings"]
-        assert isinstance(found, list)
-        self.assertEqual((status, [f["column"] for f in found]), (1, ["remedial_status"]))
 
     def test_grade_out_of_range_cli_warns_clean(self) -> None:
         self.warns_clean(
@@ -289,14 +290,12 @@ class BoundsFamilyDispatchTests(DispatchCase):
         )
 
     def test_padded_area_cli_answers_partial(self) -> None:
-        status, payload = self.dispatch(
+        self.answers_partial(
             "CREATE TABLE cli_areas (area TEXT)",
             "INSERT INTO cli_areas VALUES (' platform')",
             "padded_area",
+            "area",
         )
-        found = payload["findings"]
-        assert isinstance(found, list)
-        self.assertEqual((status, [f["column"] for f in found]), (1, ["area"]))
 
     def test_blank_verdict_cli_warns_clean(self) -> None:
         self.warns_clean(
@@ -349,14 +348,12 @@ class LimitsFamilyDispatchTests(DispatchCase):
         )
 
     def test_padded_step_free_route_cli_answers_partial(self) -> None:
-        status, payload = self.dispatch(
+        self.answers_partial(
             "CREATE TABLE cli_routes (step_free_route TEXT)",
             "INSERT INTO cli_routes VALUES (' full')",
             "padded_step_free_route",
+            "step_free_route",
         )
-        found = payload["findings"]
-        assert isinstance(found, list)
-        self.assertEqual((status, [f["column"] for f in found]), (1, ["step_free_route"]))
 
     def test_diagnostics_cli_states_the_clean_family_share(self) -> None:
         status, summary = self.diagnostics_summary(
@@ -403,14 +400,12 @@ class SpansFamilyDispatchTests(DispatchCase):
         )
 
     def test_padded_system_cli_answers_partial(self) -> None:
-        status, payload = self.dispatch(
+        self.answers_partial(
             "CREATE TABLE cli_fitments (system TEXT)",
             "INSERT INTO cli_fitments VALUES (' aws')",
             "padded_system",
+            "system",
         )
-        found = payload["findings"]
-        assert isinstance(found, list)
-        self.assertEqual((status, [f["column"] for f in found]), (1, ["system"]))
 
     def test_diagnostics_cli_states_the_worst_family_share(self) -> None:
         status, summary = self.diagnostics_summary(
@@ -418,6 +413,67 @@ class SpansFamilyDispatchTests(DispatchCase):
             "INSERT INTO cli_concentration VALUES (' TKT-1', ' '), ('TKT-2', ' ')",
         )
         self.assertEqual((status, summary["worst_family_share_percent"]), (1, 66.7))
+
+
+class RangesFamilyDispatchTests(DispatchCase):
+    """Range families through the parser: partial follows severity."""
+
+    def test_chainage_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_chainages (chainage_m INTEGER)",
+            "INSERT INTO cli_chainages VALUES (5000000)",
+            "chainage_out_of_range",
+        )
+
+    def test_seat_count_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_consists (planned_seats INTEGER)",
+            "INSERT INTO cli_consists VALUES (50000)",
+            "seat_count_out_of_range",
+        )
+
+    def test_axle_load_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_routes (max_axle_tenths_t INTEGER)",
+            "INSERT INTO cli_routes VALUES (5)",
+            "axle_load_out_of_range",
+        )
+
+    def test_buffer_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_buffers (buffer_min INTEGER)",
+            "INSERT INTO cli_buffers VALUES (600)",
+            "buffer_out_of_range",
+        )
+
+    def test_height_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_heights (vehicle_height_mm INTEGER)",
+            "INSERT INTO cli_heights VALUES (390)",
+            "height_out_of_range",
+        )
+
+    def test_padded_condition_grade_cli_answers_partial(self) -> None:
+        self.answers_partial(
+            "CREATE TABLE cli_conditions (condition_grade TEXT)",
+            "INSERT INTO cli_conditions VALUES (' poor')",
+            "padded_condition_grade",
+            "condition_grade",
+        )
+
+    def test_diagnostics_cli_states_the_worst_severity_shares(self) -> None:
+        status, summary = self.diagnostics_summary(
+            "CREATE TABLE cli_queues (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO cli_queues VALUES (' TKT-1', ' '), ('TKT-2', ' ')",
+        )
+        self.assertEqual(
+            (
+                status,
+                summary["worst_error_family_share_percent"],
+                summary["worst_warning_family_share_percent"],
+            ),
+            (1, 100.0, 100.0),
+        )
 
 
 if __name__ == "__main__":

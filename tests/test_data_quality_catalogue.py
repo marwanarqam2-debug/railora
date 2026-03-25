@@ -13,6 +13,7 @@ from typing import ClassVar
 from railora import data_quality
 from railora.data_quality_bounds import BOUNDS_FAMILIES
 from railora.data_quality_limits import LIMITS_FAMILIES
+from railora.data_quality_ranges import RANGES_FAMILIES
 from railora.data_quality_spans import SPANS_FAMILIES
 from railora_fixtures import RailoraTestCase, ServiceTestCase
 
@@ -183,6 +184,14 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "planned_units_out_of_range": "warning",
         "blank_system": "warning",
         "padded_system": "error",
+        "chainage_out_of_range": "warning",
+        "seat_count_out_of_range": "warning",
+        "axle_load_out_of_range": "warning",
+        "buffer_out_of_range": "warning",
+        "advance_days_out_of_range": "warning",
+        "height_out_of_range": "warning",
+        "blank_condition_grade": "warning",
+        "padded_condition_grade": "error",
         "foreign_key": "error",
     }
 
@@ -226,17 +235,22 @@ def descriptions(families: object) -> dict[str, str]:
     return {str(entry["check"]): str(entry["description"]) for entry in family_entries(families)}
 
 
+def assert_families_contiguous(case: RailoraTestCase, families: object, following: str) -> None:
+    """One family tuple sits contiguous, before the named family."""
+    entries = data_quality.catalogue()["checks"]
+    assert isinstance(entries, list)
+    names = [str(entry["check"]) for entry in entries]
+    stated = [name for name, _severity, _runner in families]  # type: ignore[union-attr]
+    start = names.index(stated[0])
+    case.assertEqual(names[start : start + len(stated)], stated)
+    case.assertEqual(names[start + len(stated)], following)
+
+
 class BoundsCatalogueDepthTests(RailoraTestCase):
     """The bounds families stated in the catalogue, in order."""
 
     def test_bounds_families_sit_before_the_limits_families(self) -> None:
-        entries = data_quality.catalogue()["checks"]
-        assert isinstance(entries, list)
-        names = [str(entry["check"]) for entry in entries]
-        bounds = [name for name, _severity, _runner in BOUNDS_FAMILIES]
-        start = names.index(bounds[0])
-        self.assertEqual(names[start : start + len(bounds)], bounds)
-        self.assertEqual(names[-1], "foreign_key")
+        assert_families_contiguous(self, BOUNDS_FAMILIES, "speed_out_of_range")
 
     def test_only_padded_area_and_verdict_make_the_answer_partial(self) -> None:
         partial = partial_makers(BOUNDS_FAMILIES)
@@ -253,13 +267,7 @@ class LimitsCatalogueDepthTests(RailoraTestCase):
     """The limits families stated in the catalogue, in order."""
 
     def test_limits_families_sit_before_the_spans_families(self) -> None:
-        entries = data_quality.catalogue()["checks"]
-        assert isinstance(entries, list)
-        names = [str(entry["check"]) for entry in entries]
-        limits = [name for name, _severity, _runner in LIMITS_FAMILIES]
-        start = names.index(limits[0])
-        self.assertEqual(names[start : start + len(limits)], limits)
-        self.assertEqual(names[start + len(limits)], "sight_distance_out_of_range")
+        assert_families_contiguous(self, LIMITS_FAMILIES, "sight_distance_out_of_range")
 
     def test_only_padded_step_free_route_makes_the_answer_partial(self) -> None:
         partial = partial_makers(LIMITS_FAMILIES)
@@ -276,13 +284,8 @@ class LimitsCatalogueDepthTests(RailoraTestCase):
 class SpansCatalogueDepthTests(RailoraTestCase):
     """The span families stated in the catalogue, in order."""
 
-    def test_spans_families_close_the_catalogue_before_foreign_key(self) -> None:
-        entries = data_quality.catalogue()["checks"]
-        assert isinstance(entries, list)
-        tail = [str(entry["check"]) for entry in entries[-9:]]
-        self.assertEqual(tail[0], "sight_distance_out_of_range")
-        self.assertEqual(tail[-2], "padded_system")
-        self.assertEqual(tail[-1], "foreign_key")
+    def test_spans_families_sit_before_the_ranges_families(self) -> None:
+        assert_families_contiguous(self, SPANS_FAMILIES, "chainage_out_of_range")
 
     def test_only_padded_system_makes_the_answer_partial(self) -> None:
         partial = partial_makers(SPANS_FAMILIES)
@@ -294,3 +297,20 @@ class SpansCatalogueDepthTests(RailoraTestCase):
         self.assertIn("3650", described["inspection_interval_out_of_range"])
         self.assertIn("2000 to 10000", described["clearance_out_of_range"])
         self.assertIn("whitespace", described["padded_system"])
+
+
+class RangesCatalogueDepthTests(RailoraTestCase):
+    """The range families stated in the catalogue, in order."""
+
+    def test_ranges_families_close_the_catalogue_before_foreign_key(self) -> None:
+        assert_families_contiguous(self, RANGES_FAMILIES, "foreign_key")
+
+    def test_only_padded_condition_grade_makes_the_answer_partial(self) -> None:
+        partial = partial_makers(RANGES_FAMILIES)
+        self.assertEqual(partial, {"padded_condition_grade"})
+
+    def test_ranges_descriptions_name_the_range_they_judge(self) -> None:
+        described = descriptions(RANGES_FAMILIES)
+        self.assertIn("500000", described["chainage_out_of_range"])
+        self.assertIn("365", described["advance_days_out_of_range"])
+        self.assertIn("whitespace", described["padded_condition_grade"])
