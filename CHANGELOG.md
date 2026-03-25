@@ -6,6 +6,35 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.89.0] - 2023-12-27
+
+### Added
+
+- Eight declared-range coherence families in the new
+  `data_quality_ranges` module, judged over the column
+  shapes the live schema exposes: chainages past the
+  declared 500000 metre ceiling, seat counts past the
+  ceiling each column declares, axle loads outside their
+  declared spans, timetable buffers past their declared
+  ceilings, advance-booking windows past 365 days, heights
+  outside their declared spans and blank condition grades
+  are warnings; a condition grade padded away from its
+  CHECK vocabulary is an error. The negative side of each
+  range stays with the measure, minute or quantity family
+  that already claims the column. Each family carries a
+  catalogue description and a pinned severity.
+- The diagnostics coherence summary states the worst
+  family's share within its own severity, so one error
+  family carrying the whole error queue is told apart from
+  a share diluted by the warnings beside it.
+
+### Changed
+
+- Named ceilings and named spans are stated once in
+  `data_quality_core`; the shape and report modules import
+  core and the family leaves as modules, like every leaf.
+
+
 ## [0.88.0] - 2023-12-27
 
 ### Added
