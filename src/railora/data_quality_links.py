@@ -17,8 +17,7 @@ from railora.store import Store
 _family = core._shaped_family
 
 
-def _is_code_reference(column: str) -> bool:
-    return column.endswith("_code")
+_is_code_reference = core._suffixed("_code")
 
 
 def padded_code_reference_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -55,8 +54,7 @@ def blank_code_reference_checks(store: Store, schema: dict[str, list[str]]) -> l
     return _family(store, schema, _is_code_reference, core._blank_text)
 
 
-def _is_linked_reference(column: str) -> bool:
-    return column.endswith("_reference")
+_is_linked_reference = core._suffixed("_reference")
 
 
 def padded_linked_reference_checks(

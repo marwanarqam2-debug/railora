@@ -55,9 +55,7 @@ def blank_actor_checks(store: Store, schema: dict[str, list[str]]) -> list[value
     and only its register can say whether the blank was a
     redaction rather than corruption.
     """
-    return core._shaped_family(
-        store, schema, lambda column: column.endswith("_by"), core._blank_text
-    )
+    return core._shaped_family(store, schema, core._suffixed("_by"), core._blank_text)
 
 
 # Classification spellings: the column names under which a
@@ -69,8 +67,9 @@ def blank_actor_checks(store: Store, schema: dict[str, list[str]]) -> list[value
 CLASSIFICATION_SUFFIXES = ("_kind", "_category", "_severity")
 
 
-def _is_classification(column: str) -> bool:
-    return column in ("kind", "category", "severity") or column.endswith(CLASSIFICATION_SUFFIXES)
+_is_classification = core._suffixed(
+    *CLASSIFICATION_SUFFIXES, exact=("kind", "category", "severity")
+)
 
 
 def blank_classification_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -153,7 +152,7 @@ def sequence_checks(store: Store, schema: dict[str, list[str]]) -> list[values.R
     return core._shaped_family(
         store,
         schema,
-        lambda column: column == "seq" or column.endswith("_seq"),
+        core._suffixed("_seq", exact=("seq",)),
         core._at_or_below_zero,
     )
 
@@ -203,7 +202,7 @@ def blank_reason_checks(store: Store, schema: dict[str, list[str]]) -> list[valu
     return core._shaped_family(
         store,
         schema,
-        lambda column: column == "reason" or column.endswith("_reason"),
+        core._suffixed("_reason", exact=("reason",)),
         core._blank_text,
     )
 
@@ -299,7 +298,7 @@ def blank_annotation_checks(store: Store, schema: dict[str, list[str]]) -> list[
     return core._shaped_family(
         store,
         schema,
-        lambda column: column in ("note", "notes", "description") or column.endswith("_note"),
+        core._suffixed("_note", exact=("note", "notes", "description")),
         core._blank_text,
     )
 
@@ -387,7 +386,7 @@ def non_positive_id_checks(store: Store, schema: dict[str, list[str]]) -> list[v
     return core._shaped_family(
         store,
         schema,
-        lambda column: column == "id" or column.endswith("_id"),
+        core._suffixed("_id", exact=("id",)),
         core._at_or_below_zero,
     )
 

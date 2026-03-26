@@ -236,3 +236,20 @@ def _named(*names: str) -> Callable[[str], bool]:
         return column in claimed
 
     return matches
+
+
+def _suffixed(*suffixes: str, exact: tuple[str, ...] = ()) -> Callable[[str], bool]:
+    """The matcher for columns claimed by suffix, stated once.
+
+    Actor, classification, sequence, reason, annotation and
+    id columns are claimed by how their name ends, sometimes
+    beside the bare spelling itself; stating the suffix test
+    here keeps each family a declaration of its endings
+    rather than a restated lambda per family.
+    """
+    claimed = frozenset(exact)
+
+    def matches(column: str) -> bool:
+        return column in claimed or column.endswith(suffixes)
+
+    return matches
