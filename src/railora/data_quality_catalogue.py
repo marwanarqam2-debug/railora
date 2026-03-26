@@ -118,6 +118,11 @@ FAMILY_DESCRIPTIONS = {
     "extent_out_of_range": "metre extents outside the span each column declares",
     "distance_out_of_range": "journey distances past the declared 2000000 metre ceiling",
     "wagon_capacity_out_of_range": "wagon capacities outside the span each column declares",
+    "life_years_out_of_range": "expected lives outside the declared 1 to 150 years",
+    "duty_limit_out_of_range": "crew duty limits outside the span each column declares",
+    "day_window_out_of_range": "day windows past the ceiling each column declares",
+    "blank_side": "side columns blank but present, outside its vocabulary",
+    "padded_side": "side spellings padded with whitespace no board matches",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 
