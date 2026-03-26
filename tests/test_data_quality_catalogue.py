@@ -192,6 +192,10 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "height_out_of_range": "warning",
         "blank_condition_grade": "warning",
         "padded_condition_grade": "error",
+        "width_out_of_range": "warning",
+        "extent_out_of_range": "warning",
+        "distance_out_of_range": "warning",
+        "wagon_capacity_out_of_range": "warning",
         "foreign_key": "error",
     }
 

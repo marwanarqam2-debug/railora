@@ -114,6 +114,10 @@ FAMILY_DESCRIPTIONS = {
     "height_out_of_range": "heights outside the span each column declares",
     "blank_condition_grade": "condition grades blank but present, outside its vocabulary",
     "padded_condition_grade": "condition grades padded with whitespace no board matches",
+    "width_out_of_range": "structure widths outside the declared 1000 to 30000 mm",
+    "extent_out_of_range": "metre extents outside the span each column declares",
+    "distance_out_of_range": "journey distances past the declared 2000000 metre ceiling",
+    "wagon_capacity_out_of_range": "wagon capacities outside the span each column declares",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 
