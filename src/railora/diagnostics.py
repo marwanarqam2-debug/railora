@@ -267,6 +267,11 @@ def coherence_summary(quality: values.Report) -> values.Report:
     concentration per triage queue: one error family
     carrying every error is one damaged shape, however
     many warnings beside it dilute the whole-total share.
+    The severity family shares state the dirty and clean
+    splits as catalogue proportions per queue: a probe
+    gating on how much of the error catalogue judged
+    clean thresholds on that share, not on the count
+    beside a catalogue that grows every round.
     """
     by_check = quality["by_check"]
     entries = by_check if isinstance(by_check, list) else []
@@ -295,9 +300,15 @@ def coherence_summary(quality: values.Report) -> values.Report:
         "clean_families": len(clean),
     }
     for severity in ("error", "warning"):
-        summary[f"{severity}_families_with_findings"] = len(split[severity][0])
-    for severity in ("error", "warning"):
-        summary[f"clean_{severity}_families"] = len(split[severity][1])
+        dirty_entries, clean_entries = split[severity]
+        summary[f"{severity}_families_with_findings"] = len(dirty_entries)
+        summary[f"clean_{severity}_families"] = len(clean_entries)
+        summary[f"dirty_{severity}_family_share_percent"] = _share_percent(
+            len(dirty_entries), len(entries)
+        )
+        summary[f"clean_{severity}_family_share_percent"] = _share_percent(
+            len(clean_entries), len(entries)
+        )
     # The dirty-family share states the spread itself as a
     # proportion: findings in a twentieth of the catalogue
     # point at one damaged shape, findings in half of it at
