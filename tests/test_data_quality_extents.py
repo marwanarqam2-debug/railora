@@ -101,3 +101,102 @@ class WagonCapacityExtentTests(ScratchCase):
             "INSERT INTO scratch_sidings VALUES (1, 50), (500, 0), (NULL, NULL)",
             "wagon_capacity_out_of_range",
         )
+
+
+class LifeYearsExtentTests(ScratchCase):
+    def test_lives_outside_the_span_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_assets (expected_life_years INTEGER)",
+            "INSERT INTO scratch_assets VALUES (0), (1500), (60)",
+            "life_years_out_of_range",
+            {"expected_life_years": 2},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_lives_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_renewals (expected_life_years INTEGER)",
+            "INSERT INTO scratch_renewals VALUES (1), (150), (NULL)",
+            "life_years_out_of_range",
+        )
+
+
+class DutyLimitExtentTests(ScratchCase):
+    def test_duty_limits_outside_their_spans_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_rules (weekly_cap_min INTEGER, max_duty_min INTEGER, "
+            "max_night_duties INTEGER)",
+            "INSERT INTO scratch_rules VALUES (50400, 600, 3), (3600, 5, 3), (3600, 600, 8)",
+            "duty_limit_out_of_range",
+            {"weekly_cap_min": 1, "max_duty_min": 1, "max_night_duties": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_duty_limits_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_rosters (max_consecutive_days INTEGER, "
+            "min_turnaround_min INTEGER)",
+            "INSERT INTO scratch_rosters VALUES (1, 240), (14, 1), (NULL, NULL)",
+            "duty_limit_out_of_range",
+        )
+
+    def test_negative_duty_cap_stays_with_negative_minutes(self) -> None:
+        report, found = self.judge(
+            "CREATE TABLE scratch_reverse_rule (weekly_cap_min INTEGER)",
+            "INSERT INTO scratch_reverse_rule VALUES (-60)",
+            "duty_limit_out_of_range",
+        )
+        self.assertEqual(found, [])
+        self.assertEqual(len(findings_for(report, "negative_minutes")), 1)
+
+
+class DayWindowExtentTests(ScratchCase):
+    def test_day_windows_past_their_ceilings_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_agreements (notice_days INTEGER, free_days INTEGER, "
+            "terms_days INTEGER)",
+            "INSERT INTO scratch_agreements VALUES (731, 30, 60), (90, 900, 60), (90, 30, 181)",
+            "day_window_out_of_range",
+            {"notice_days": 1, "free_days": 1, "terms_days": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_day_windows_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_windows_days (chargeable_days INTEGER, "
+            "phased_return_days INTEGER)",
+            "INSERT INTO scratch_windows_days VALUES (3650, 365), (0, NULL)",
+            "day_window_out_of_range",
+        )
+
+
+class SideExtentTests(ScratchCase):
+    def test_blank_side_warns(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_lineside (side TEXT)",
+            "INSERT INTO scratch_lineside VALUES (' '), ('up')",
+            "blank_side",
+            {"side": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_padded_side_is_an_error(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_assets_side (side TEXT)",
+            "INSERT INTO scratch_assets_side VALUES (' up'), ('down')",
+            "padded_side",
+            {"side": 1},
+            "error",
+            partial=True,
+        )
+
+    def test_declared_sides_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_placed (side TEXT)",
+            "INSERT INTO scratch_placed VALUES ('up'), ('both'), (NULL)",
+            "padded_side",
+        )
