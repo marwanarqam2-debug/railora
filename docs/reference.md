@@ -242,6 +242,24 @@ within its own severity, so one error family carrying the
 whole error queue is told apart from a share diluted by
 the warnings beside it.
 
+Extent families judge values outside the extent their column
+declares: a structure width outside 1000..30000 mm, a metre
+extent outside its declared span (cross-passage spacing
+10..5000 m, a span 1..10000 m), a journey distance past
+2000000 metres, a wagon capacity outside its declared span,
+an expected life outside 1..150 years, a crew duty limit
+outside its declared span, a day window past the ceiling its
+column declares (notice 730 days, free days 90, terms 180)
+and a blank side spelling are warnings, while a side padded
+away from its CHECK vocabulary (up, down, both) is an error.
+The negative side of each extent stays with the measure,
+minute or quantity family that already claims the column.
+The coherence summary also states the dirty and clean family
+shares within each severity, so a probe gating on how much
+of the error catalogue judged clean thresholds on that share
+rather than deriving it from counts beside a growing
+catalogue.
+
 The full family catalogue, in report order. Errors make the
 answer partial; warnings never do.
 
@@ -337,6 +355,15 @@ answer partial; warnings never do.
 | `height_out_of_range` | warning | heights outside declared spans |
 | `blank_condition_grade` | warning | condition grade blank but present |
 | `padded_condition_grade` | error | condition grade padded with whitespace |
+| `width_out_of_range` | warning | structure widths outside 1000..30000 mm |
+| `extent_out_of_range` | warning | metre extents outside declared spans |
+| `distance_out_of_range` | warning | journey distances past 2000000 metres |
+| `wagon_capacity_out_of_range` | warning | wagon capacities outside declared spans |
+| `life_years_out_of_range` | warning | expected lives outside 1..150 years |
+| `duty_limit_out_of_range` | warning | crew duty limits outside declared spans |
+| `day_window_out_of_range` | warning | day windows past declared ceilings |
+| `blank_side` | warning | side blank but present |
+| `padded_side` | error | side padded with whitespace |
 | `foreign_key` | error | SQLite foreign-key violations |
 
 Every family is stated in `by_check` even at zero, and every
