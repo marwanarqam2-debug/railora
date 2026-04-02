@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from railora.data_quality_extents import EXTENTS_FAMILIES
 from railora_fixtures import RailoraTestCase
-from test_data_quality_refs import ScratchCase, assert_families_wired, findings_for
+from test_data_quality_refs import ScratchCase, assert_families_wired
 
 
 class ExtentsFamilyWiringTests(RailoraTestCase):
@@ -37,13 +37,12 @@ class WidthExtentTests(ScratchCase):
         )
 
     def test_negative_width_stays_with_negative_measure(self) -> None:
-        report, found = self.judge(
+        self.left_to(
             "CREATE TABLE scratch_reverse_deck (width_mm INTEGER)",
             "INSERT INTO scratch_reverse_deck VALUES (-5)",
             "width_out_of_range",
+            "negative_measure",
         )
-        self.assertEqual(found, [])
-        self.assertEqual(len(findings_for(report, "negative_measure")), 1)
 
 
 class MetreExtentTests(ScratchCase):
@@ -143,13 +142,12 @@ class DutyLimitExtentTests(ScratchCase):
         )
 
     def test_negative_duty_cap_stays_with_negative_minutes(self) -> None:
-        report, found = self.judge(
+        self.left_to(
             "CREATE TABLE scratch_reverse_rule (weekly_cap_min INTEGER)",
             "INSERT INTO scratch_reverse_rule VALUES (-60)",
             "duty_limit_out_of_range",
+            "negative_minutes",
         )
-        self.assertEqual(found, [])
-        self.assertEqual(len(findings_for(report, "negative_minutes")), 1)
 
 
 class DayWindowExtentTests(ScratchCase):

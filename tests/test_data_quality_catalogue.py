@@ -288,8 +288,8 @@ class BoundsCatalogueDepthTests(CatalogueDepthCase):
     __test__ = True
     families = BOUNDS_FAMILIES
     following = "speed_out_of_range"
-    partial = {"padded_area", "padded_verdict"}
-    described = {
+    partial: ClassVar[set[str]] = {"padded_area", "padded_verdict"}
+    described: ClassVar[dict[str, str]] = {
         "clock_minute_out_of_range": "1439",
         "signal_aspects_out_of_range": "1 to 6",
         "padded_actor": "whitespace",
@@ -300,8 +300,8 @@ class LimitsCatalogueDepthTests(CatalogueDepthCase):
     __test__ = True
     families = LIMITS_FAMILIES
     following = "sight_distance_out_of_range"
-    partial = {"padded_step_free_route"}
-    described = {
+    partial: ClassVar[set[str]] = {"padded_step_free_route"}
+    described: ClassVar[dict[str, str]] = {
         "speed_out_of_range": "400",
         "voltage_out_of_range": "50000",
         "gauge_out_of_range": "600 to 3000",
@@ -313,8 +313,8 @@ class SpansCatalogueDepthTests(CatalogueDepthCase):
     __test__ = True
     families = SPANS_FAMILIES
     following = "chainage_out_of_range"
-    partial = {"padded_system"}
-    described = {
+    partial: ClassVar[set[str]] = {"padded_system"}
+    described: ClassVar[dict[str, str]] = {
         "sight_distance_out_of_range": "5000",
         "inspection_interval_out_of_range": "3650",
         "clearance_out_of_range": "2000 to 10000",
@@ -326,8 +326,8 @@ class RangesCatalogueDepthTests(CatalogueDepthCase):
     __test__ = True
     families = RANGES_FAMILIES
     following = "width_out_of_range"
-    partial = {"padded_condition_grade"}
-    described = {
+    partial: ClassVar[set[str]] = {"padded_condition_grade"}
+    described: ClassVar[dict[str, str]] = {
         "chainage_out_of_range": "500000",
         "advance_days_out_of_range": "365",
         "padded_condition_grade": "whitespace",
@@ -338,8 +338,8 @@ class ExtentsCatalogueDepthTests(CatalogueDepthCase):
     __test__ = True
     families = EXTENTS_FAMILIES
     following = "foreign_key"
-    partial = {"padded_side"}
-    described = {
+    partial: ClassVar[set[str]] = {"padded_side"}
+    described: ClassVar[dict[str, str]] = {
         "width_out_of_range": "1000 to 30000",
         "distance_out_of_range": "2000000",
         "life_years_out_of_range": "1 to 150",

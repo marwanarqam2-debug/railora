@@ -17,7 +17,6 @@ from railora import data_quality_core as core
 from railora import values
 from railora.store import Store
 
-
 _is_suffixed_status = core._suffixed("_status")
 
 
