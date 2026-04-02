@@ -124,20 +124,17 @@ TIMESTAMP_RANGE_PAIRS = (
 
 def inverted_timestamp_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Stored instant pairs whose end precedes their start."""
-    specs = [
-        (
-            table,
-            f"{start}..{end}",
+    return core._paired_family(
+        store,
+        schema,
+        TIMESTAMP_RANGE_PAIRS,
+        lambda start, end: (
             f'"{start}" IS NOT NULL AND "{end}" IS NOT NULL '
             f'AND datetime("{start}") IS NOT NULL '
             f'AND datetime("{end}") IS NOT NULL '
-            f'AND datetime("{start}") > datetime("{end}")',
-        )
-        for start, end in TIMESTAMP_RANGE_PAIRS
-        for table, columns in schema.items()
-        if start in columns and end in columns
-    ]
-    return core._count_family(store, specs)
+            f'AND datetime("{start}") > datetime("{end}")'
+        ),
+    )
 
 
 def sequence_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -277,7 +274,7 @@ def dimension_checks(store: Store, schema: dict[str, list[str]]) -> list[values.
     return core._shaped_family(
         store,
         schema,
-        lambda column: column in DIMENSION_BOUNDS,
+        core._named(*DIMENSION_BOUNDS),
         lambda column: core._outside_span(*DIMENSION_BOUNDS[column])(column),
     )
 
@@ -356,17 +353,12 @@ def inverted_span_checks(store: Store, schema: dict[str, list[str]]) -> list[val
     stated honestly. An unset end is likewise a stated fact in
     registers whose span is still open.
     """
-    specs = [
-        (
-            table,
-            f"{start}..{end}",
-            f'"{start}" IS NOT NULL AND "{end}" IS NOT NULL AND "{end}" < "{start}"',
-        )
-        for start, end in SPAN_PAIRS
-        for table, columns in schema.items()
-        if start in columns and end in columns
-    ]
-    return core._count_family(store, specs)
+    return core._paired_family(
+        store,
+        schema,
+        SPAN_PAIRS,
+        lambda start, end: f'"{start}" IS NOT NULL AND "{end}" IS NOT NULL AND "{end}" < "{start}"',
+    )
 
 
 def non_positive_id_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
