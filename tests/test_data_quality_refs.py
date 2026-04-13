@@ -64,6 +64,12 @@ class ScratchCase(RailoraTestCase):
         self.assertEqual({str(f["severity"]) for f in found}, {severity})
         self.assertEqual(report["partial"], partial)
 
+    def left_to(self, ddl: str, rows: str, family: str, neighbour: str) -> None:
+        """The family leaves the shape to the neighbour claiming it."""
+        report, found = self.judge(ddl, rows, family)
+        self.assertEqual(found, [], family)
+        self.assertEqual(len(findings_for(report, neighbour)), 1, neighbour)
+
     def clean(self, ddl: str, rows: str, family: str) -> None:
         """The family leaves this register entirely alone."""
         _report, found = self.judge(ddl, rows, family)

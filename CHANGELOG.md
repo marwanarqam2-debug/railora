@@ -6,6 +6,17 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.90.0] - 2023-12-27
+
+### Added
+- Nine extent coherence families in `data_quality_extents.py` (structure width, metre extents, journey distance, wagon capacity, expected life, crew duty limits, day windows, blank side as warnings; padded side as an error) with catalogue descriptions and severity-table entries.
+- Diagnostics coherence summary dirty/clean severity family share percents.
+- Extents family, CLI dispatch, catalogue-depth and metrics-gauge suites; severity family share suites.
+
+### Changed
+- Suffix matcher and paired-family walk stated once in `data_quality_core.py`; shared catalogue-depth case and neighbour-family assertion in tests.
+
+
 ## [0.89.0] - 2023-12-27
 
 ### Added

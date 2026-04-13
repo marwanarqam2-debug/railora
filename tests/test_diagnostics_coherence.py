@@ -312,3 +312,41 @@ class WorstSeverityShareTests(SummaryCase):
         self.assertEqual(warned["worst_warning_family"], "blank_annotation")
         self.assertEqual(warned["worst_warning_family_share_percent"], 75.0)
         self.assertEqual(warned["worst_error_family_share_percent"], 0.0)
+
+
+class SeverityFamilyShareTests(SummaryCase):
+    """Dirty and clean splits as catalogue shares, per queue."""
+
+    def test_clean_bundle_states_whole_clean_severity_shares(self) -> None:
+        clean = self.summary()
+        families = int(clean["families"])  # type: ignore[arg-type]
+        self.assertEqual(clean["dirty_error_family_share_percent"], 0.0)
+        self.assertEqual(clean["dirty_warning_family_share_percent"], 0.0)
+        clean_errors = int(clean["clean_error_families"])  # type: ignore[arg-type]
+        self.assertEqual(
+            clean["clean_error_family_share_percent"],
+            round(clean_errors * 100 / families, 1),
+        )
+
+    def test_one_dirty_error_family_is_its_catalogue_share(self) -> None:
+        self.corrupt()
+        self.store.execute("UPDATE services SET status = ' published' WHERE code = 'IC1'")
+        spread = self.summary()
+        families = int(spread["families"])  # type: ignore[arg-type]
+        self.assertEqual(spread["dirty_error_family_share_percent"], round(100 / families, 1))
+        self.assertEqual(spread["dirty_warning_family_share_percent"], 0.0)
+
+    def test_severity_shares_add_to_the_dirty_and_clean_shares(self) -> None:
+        self.store.execute(
+            "CREATE TABLE scratch_severity_shares (ticket_reference TEXT, note TEXT)"
+        )
+        self.store.execute("INSERT INTO scratch_severity_shares VALUES (' TKT-1', ' ')")
+        spread = self.summary()
+        dirty = float(spread["dirty_error_family_share_percent"]) + float(  # type: ignore[arg-type]
+            spread["dirty_warning_family_share_percent"]  # type: ignore[arg-type]
+        )
+        clean = float(spread["clean_error_family_share_percent"]) + float(  # type: ignore[arg-type]
+            spread["clean_warning_family_share_percent"]  # type: ignore[arg-type]
+        )
+        self.assertAlmostEqual(dirty, float(spread["dirty_family_share_percent"]), delta=0.2)  # type: ignore[arg-type]
+        self.assertAlmostEqual(clean, float(spread["clean_family_share_percent"]), delta=0.2)  # type: ignore[arg-type]

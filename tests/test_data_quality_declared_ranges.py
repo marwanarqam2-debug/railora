@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from railora.data_quality_ranges import RANGES_FAMILIES
 from railora_fixtures import RailoraTestCase
-from test_data_quality_refs import ScratchCase, assert_families_wired, findings_for
+from test_data_quality_refs import ScratchCase, assert_families_wired
 
 
 class RangesFamilyWiringTests(RailoraTestCase):
@@ -37,13 +37,12 @@ class ChainageRangeTests(ScratchCase):
         )
 
     def test_negative_chainage_stays_with_negative_measure(self) -> None:
-        report, found = self.judge(
+        self.left_to(
             "CREATE TABLE scratch_reverse_chain (chainage_m INTEGER)",
             "INSERT INTO scratch_reverse_chain VALUES (-5)",
             "chainage_out_of_range",
+            "negative_measure",
         )
-        self.assertEqual(found, [])
-        self.assertEqual(len(findings_for(report, "negative_measure")), 1)
 
 
 class SeatCountRangeTests(ScratchCase):
@@ -105,13 +104,12 @@ class BufferRangeTests(ScratchCase):
         )
 
     def test_negative_buffer_stays_with_negative_minutes(self) -> None:
-        report, found = self.judge(
+        self.left_to(
             "CREATE TABLE scratch_reverse_buffer (buffer_min INTEGER)",
             "INSERT INTO scratch_reverse_buffer VALUES (-5)",
             "buffer_out_of_range",
+            "negative_minutes",
         )
-        self.assertEqual(found, [])
-        self.assertEqual(len(findings_for(report, "negative_minutes")), 1)
 
 
 class AdvanceDaysRangeTests(ScratchCase):
@@ -133,13 +131,12 @@ class AdvanceDaysRangeTests(ScratchCase):
         )
 
     def test_negative_advance_stays_with_negative_measure(self) -> None:
-        report, found = self.judge(
+        self.left_to(
             "CREATE TABLE scratch_reverse_advance (advance_min_days INTEGER)",
             "INSERT INTO scratch_reverse_advance VALUES (-1)",
             "advance_days_out_of_range",
+            "negative_measure",
         )
-        self.assertEqual(found, [])
-        self.assertEqual(len(findings_for(report, "negative_measure")), 1)
 
 
 class HeightRangeTests(ScratchCase):

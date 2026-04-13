@@ -17,9 +17,7 @@ from railora import data_quality_core as core
 from railora import values
 from railora.store import Store
 
-
-def _is_suffixed_status(column: str) -> bool:
-    return column.endswith("_status")
+_is_suffixed_status = core._suffixed("_status")
 
 
 def blank_suffixed_status_checks(store: Store, schema: core.Schema) -> list[values.Report]:

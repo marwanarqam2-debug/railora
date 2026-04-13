@@ -476,5 +476,55 @@ class RangesFamilyDispatchTests(DispatchCase):
         )
 
 
+class ExtentsFamilyDispatchTests(DispatchCase):
+    """Extent families through the parser: partial follows severity."""
+
+    def test_width_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_decks (width_mm INTEGER)",
+            "INSERT INTO cli_decks VALUES (30)",
+            "width_out_of_range",
+        )
+
+    def test_distance_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_legs (distance_m INTEGER)",
+            "INSERT INTO cli_legs VALUES (20000000)",
+            "distance_out_of_range",
+        )
+
+    def test_duty_limit_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_rules (weekly_cap_min INTEGER)",
+            "INSERT INTO cli_rules VALUES (50400)",
+            "duty_limit_out_of_range",
+        )
+
+    def test_day_window_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_agreements (notice_days INTEGER)",
+            "INSERT INTO cli_agreements VALUES (731)",
+            "day_window_out_of_range",
+        )
+
+    def test_padded_side_cli_answers_partial(self) -> None:
+        self.answers_partial(
+            "CREATE TABLE cli_lineside (side TEXT)",
+            "INSERT INTO cli_lineside VALUES (' up')",
+            "padded_side",
+            "side",
+        )
+
+    def test_diagnostics_cli_states_the_severity_family_shares(self) -> None:
+        status, summary = self.diagnostics_summary(
+            "CREATE TABLE cli_severity_shares (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO cli_severity_shares VALUES (' TKT-1', ' ')",
+        )
+        families = int(summary["families"])  # type: ignore[arg-type]
+        self.assertEqual(status, 1)
+        self.assertEqual(summary["dirty_error_family_share_percent"], round(100 / families, 1))
+        self.assertEqual(summary["dirty_warning_family_share_percent"], round(100 / families, 1))
+
+
 if __name__ == "__main__":
     unittest.main()

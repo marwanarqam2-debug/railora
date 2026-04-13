@@ -93,8 +93,7 @@ def signal_aspects_checks(store: Store, schema: core.Schema) -> list[values.Repo
     return core._shaped_family(store, schema, _is_aspects, core._outside_span(1, 6))
 
 
-def _is_actor(column: str) -> bool:
-    return column.endswith("_by")
+_is_actor = core._suffixed("_by")
 
 
 def padded_actor_checks(store: Store, schema: core.Schema) -> list[values.Report]:

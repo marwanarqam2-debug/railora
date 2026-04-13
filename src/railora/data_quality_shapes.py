@@ -17,6 +17,7 @@ from __future__ import annotations
 from railora import data_quality_bounds as bounds
 from railora import data_quality_core as core
 from railora import data_quality_declared as declared
+from railora import data_quality_extents as extents
 from railora import data_quality_forms as forms
 from railora import data_quality_limits as limits
 from railora import data_quality_links as links
@@ -55,9 +56,7 @@ def blank_actor_checks(store: Store, schema: dict[str, list[str]]) -> list[value
     and only its register can say whether the blank was a
     redaction rather than corruption.
     """
-    return core._shaped_family(
-        store, schema, lambda column: column.endswith("_by"), core._blank_text
-    )
+    return core._shaped_family(store, schema, core._suffixed("_by"), core._blank_text)
 
 
 # Classification spellings: the column names under which a
@@ -69,8 +68,9 @@ def blank_actor_checks(store: Store, schema: dict[str, list[str]]) -> list[value
 CLASSIFICATION_SUFFIXES = ("_kind", "_category", "_severity")
 
 
-def _is_classification(column: str) -> bool:
-    return column in ("kind", "category", "severity") or column.endswith(CLASSIFICATION_SUFFIXES)
+_is_classification = core._suffixed(
+    *CLASSIFICATION_SUFFIXES, exact=("kind", "category", "severity")
+)
 
 
 def blank_classification_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -124,20 +124,17 @@ TIMESTAMP_RANGE_PAIRS = (
 
 def inverted_timestamp_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Stored instant pairs whose end precedes their start."""
-    specs = [
-        (
-            table,
-            f"{start}..{end}",
+    return core._paired_family(
+        store,
+        schema,
+        TIMESTAMP_RANGE_PAIRS,
+        lambda start, end: (
             f'"{start}" IS NOT NULL AND "{end}" IS NOT NULL '
             f'AND datetime("{start}") IS NOT NULL '
             f'AND datetime("{end}") IS NOT NULL '
-            f'AND datetime("{start}") > datetime("{end}")',
-        )
-        for start, end in TIMESTAMP_RANGE_PAIRS
-        for table, columns in schema.items()
-        if start in columns and end in columns
-    ]
-    return core._count_family(store, specs)
+            f'AND datetime("{start}") > datetime("{end}")'
+        ),
+    )
 
 
 def sequence_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -153,7 +150,7 @@ def sequence_checks(store: Store, schema: dict[str, list[str]]) -> list[values.R
     return core._shaped_family(
         store,
         schema,
-        lambda column: column == "seq" or column.endswith("_seq"),
+        core._suffixed("_seq", exact=("seq",)),
         core._at_or_below_zero,
     )
 
@@ -203,7 +200,7 @@ def blank_reason_checks(store: Store, schema: dict[str, list[str]]) -> list[valu
     return core._shaped_family(
         store,
         schema,
-        lambda column: column == "reason" or column.endswith("_reason"),
+        core._suffixed("_reason", exact=("reason",)),
         core._blank_text,
     )
 
@@ -277,7 +274,7 @@ def dimension_checks(store: Store, schema: dict[str, list[str]]) -> list[values.
     return core._shaped_family(
         store,
         schema,
-        lambda column: column in DIMENSION_BOUNDS,
+        core._named(*DIMENSION_BOUNDS),
         lambda column: core._outside_span(*DIMENSION_BOUNDS[column])(column),
     )
 
@@ -299,7 +296,7 @@ def blank_annotation_checks(store: Store, schema: dict[str, list[str]]) -> list[
     return core._shaped_family(
         store,
         schema,
-        lambda column: column in ("note", "notes", "description") or column.endswith("_note"),
+        core._suffixed("_note", exact=("note", "notes", "description")),
         core._blank_text,
     )
 
@@ -356,17 +353,12 @@ def inverted_span_checks(store: Store, schema: dict[str, list[str]]) -> list[val
     stated honestly. An unset end is likewise a stated fact in
     registers whose span is still open.
     """
-    specs = [
-        (
-            table,
-            f"{start}..{end}",
-            f'"{start}" IS NOT NULL AND "{end}" IS NOT NULL AND "{end}" < "{start}"',
-        )
-        for start, end in SPAN_PAIRS
-        for table, columns in schema.items()
-        if start in columns and end in columns
-    ]
-    return core._count_family(store, specs)
+    return core._paired_family(
+        store,
+        schema,
+        SPAN_PAIRS,
+        lambda start, end: f'"{start}" IS NOT NULL AND "{end}" IS NOT NULL AND "{end}" < "{start}"',
+    )
 
 
 def non_positive_id_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -387,7 +379,7 @@ def non_positive_id_checks(store: Store, schema: dict[str, list[str]]) -> list[v
     return core._shaped_family(
         store,
         schema,
-        lambda column: column == "id" or column.endswith("_id"),
+        core._suffixed("_id", exact=("id",)),
         core._at_or_below_zero,
     )
 
@@ -459,4 +451,5 @@ SHAPE_FAMILIES = (
     *limits.LIMITS_FAMILIES,
     *spans.SPANS_FAMILIES,
     *ranges.RANGES_FAMILIES,
+    *extents.EXTENTS_FAMILIES,
 )
