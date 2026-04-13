@@ -123,6 +123,9 @@ FAMILY_DESCRIPTIONS = {
     "day_window_out_of_range": "day windows past the ceiling each column declares",
     "blank_side": "side columns blank but present, outside its vocabulary",
     "padded_side": "side spellings padded with whitespace no board matches",
+    "service_minute_out_of_range": "service minutes outside the declared two-day 0 to 2879 clock",
+    "closing_minute_out_of_range": "closing minutes outside the declared 1 to 1440 span",
+    "power_out_of_range": "power capacities outside the span each column declares",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

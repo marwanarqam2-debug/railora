@@ -202,6 +202,9 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "day_window_out_of_range": "warning",
         "blank_side": "warning",
         "padded_side": "error",
+        "service_minute_out_of_range": "warning",
+        "closing_minute_out_of_range": "warning",
+        "power_out_of_range": "warning",
         "foreign_key": "error",
     }
 
