@@ -208,6 +208,10 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "weight_out_of_range": "warning",
         "rate_out_of_range": "warning",
         "declared_bp_out_of_range": "warning",
+        "declared_percent_out_of_range": "warning",
+        "points_out_of_range": "warning",
+        "blank_required_cert": "warning",
+        "padded_required_cert": "error",
         "foreign_key": "error",
     }
 

@@ -239,6 +239,105 @@ def declared_bp_checks(store: Store, schema: core.Schema) -> list[values.Report]
     )
 
 
+# Declared percents with a span of their own: first-class
+# and overtime multipliers stated as percents of the
+# base, an escalation capped at half. The percent family
+# judges the negative side of every ``_percent`` column;
+# this judges the declared span itself.
+DECLARED_PERCENT_SPANS = {
+    "escalation_percent": (0, 50),
+    "first_class_percent": (100, 400),
+    "overtime_percent": (100, 400),
+}
+
+_is_declared_percent = core._named(*DECLARED_PERCENT_SPANS)
+
+
+def declared_percent_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Percents outside the span each column declares.
+
+    A first-class fare is CHECKed 100..400 percent of
+    the base and an escalation 0..50, multipliers a
+    pricing board applies directly. A stored multiplier
+    of 40 discounts first class below standard and one
+    of 4000 is basis points in a percent column, yet a
+    pricing board applying the figure either gives the
+    seat away or prices it past every tariff while the
+    register counts the multiplier stated. Warning
+    beside the percent: the fare stays addressable,
+    only its stated multiplier cannot be priced.
+    """
+    return core._shaped_family(
+        store,
+        schema,
+        _is_declared_percent,
+        core._outside_named_spans(DECLARED_PERCENT_SPANS),
+    )
+
+
+# Points, by the ceiling each column declares: earthing
+# points at a site, a candidate's total. The negative
+# side stays with negative_measure, whose ``_points``
+# suffix judges each below zero.
+POINT_CEILINGS = {
+    "earth_points": 100,
+    "total_points": 1000,
+}
+
+_is_points = core._named(*POINT_CEILINGS)
+
+
+def points_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Points past the ceiling each column declares.
+
+    A site's earthing points are CHECKed to 100 and a
+    candidate's total to 1000, the ceilings safety and
+    funding boards rank against. A stored total past
+    its ceiling is a score summed twice, or money in a
+    points column, yet a funding board ranking by the
+    figure promotes the candidate past every rival
+    while the register counts it scored. Warning beside
+    the score: the candidate stays addressable, only
+    its stated total cannot be ranked.
+    """
+    return core._shaped_family(store, schema, _is_points, core._past_named_ceilings(POINT_CEILINGS))
+
+
+_is_required_cert = core._named("required_cert")
+
+
+def blank_required_cert_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Required-certificate columns filled in with blank text.
+
+    A duty states the certificate it requires -- medical,
+    traction, route, safety, first aid -- from a CHECK
+    vocabulary with no blank member, and rostering boards
+    match crew against exactly that word. A blank
+    requirement claims the duty was assessed and records
+    none of it, so any crew member reads as qualified
+    while the register counts the requirement stated.
+    Warning beside the blank system: the duty is
+    readable, only its stated requirement is missing.
+    """
+    return core._shaped_family(store, schema, _is_required_cert, core._blank_text)
+
+
+def padded_required_cert_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Required-certificate spellings padded with whitespace.
+
+    A ``' traction'`` duty passes presence, yet no board
+    filtering on ``traction`` will ever list it, and the
+    duty is rostered as if it needed no certificate
+    while the register counts the requirement stated.
+    The vocabulary is CHECKed exact, so a padded
+    spelling arrived after the checks were dropped.
+    Error beside the padded side: requirement-based
+    reports lose the duty while totals keep counting it
+    assessed, the grouping lie at rostering scale.
+    """
+    return core._shaped_family(store, schema, _is_required_cert, core._padded_text)
+
+
 # (family name, severity, runner) for the magnitude
 # families, in catalogue order, extended into
 # SHAPE_FAMILIES by railora.data_quality_shapes beside
@@ -250,4 +349,8 @@ MAGNITUDE_FAMILIES = (
     ("weight_out_of_range", "warning", weight_checks),
     ("rate_out_of_range", "warning", rate_checks),
     ("declared_bp_out_of_range", "warning", declared_bp_checks),
+    ("declared_percent_out_of_range", "warning", declared_percent_checks),
+    ("points_out_of_range", "warning", points_checks),
+    ("blank_required_cert", "warning", blank_required_cert_checks),
+    ("padded_required_cert", "error", padded_required_cert_checks),
 )

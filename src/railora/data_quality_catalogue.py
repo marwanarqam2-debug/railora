@@ -129,6 +129,10 @@ FAMILY_DESCRIPTIONS = {
     "weight_out_of_range": "weights past the widest ceiling each column declares",
     "rate_out_of_range": "unit rates in cents past the ceiling each column declares",
     "declared_bp_out_of_range": "basis points outside the narrower span each column declares",
+    "declared_percent_out_of_range": "percents outside the span each column declares",
+    "points_out_of_range": "points past the ceiling each column declares",
+    "blank_required_cert": "required-certificate columns blank but present, outside its vocabulary",
+    "padded_required_cert": "required-cert spellings padded with whitespace no board matches",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 
