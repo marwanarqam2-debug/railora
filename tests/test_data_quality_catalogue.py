@@ -205,6 +205,9 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "service_minute_out_of_range": "warning",
         "closing_minute_out_of_range": "warning",
         "power_out_of_range": "warning",
+        "weight_out_of_range": "warning",
+        "rate_out_of_range": "warning",
+        "declared_bp_out_of_range": "warning",
         "foreign_key": "error",
     }
 

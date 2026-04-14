@@ -126,6 +126,9 @@ FAMILY_DESCRIPTIONS = {
     "service_minute_out_of_range": "service minutes outside the declared two-day 0 to 2879 clock",
     "closing_minute_out_of_range": "closing minutes outside the declared 1 to 1440 span",
     "power_out_of_range": "power capacities outside the span each column declares",
+    "weight_out_of_range": "weights past the widest ceiling each column declares",
+    "rate_out_of_range": "unit rates in cents past the ceiling each column declares",
+    "declared_bp_out_of_range": "basis points outside the narrower span each column declares",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

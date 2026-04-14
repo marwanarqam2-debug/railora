@@ -131,6 +131,114 @@ def power_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     return core._shaped_family(store, schema, _is_power, core._outside_named_spans(POWER_SPANS))
 
 
+# Weights, by the widest ceiling each spelling declares:
+# a wagon's capacity and tare, a load's weight, sand
+# carried, a terminal's handling capacity. The negative
+# side stays with negative_measure, whose ``_kg`` suffix
+# judges each below zero; this family judges the top.
+WEIGHT_CEILINGS = {
+    "capacity_kg": 10000000,
+    "handling_capacity_kg": 100000000,
+    "sand_kg": 100000,
+    "tare_kg": 200000,
+    "weight_kg": 2000000,
+}
+
+_is_weight = core._named(*WEIGHT_CEILINGS)
+
+
+def weight_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Weights past the widest ceiling each column declares.
+
+    A wagon's tare is CHECKed to 200000 kg and a load's
+    weight to 2000000 at its widest, the ceilings route
+    availability boards judge a consist against. A stored
+    weight past its ceiling is grams in a kilogram
+    column, or a whole train written as one wagon, yet
+    an availability board summing the figure bars the
+    consist from every route while the register counts
+    it loaded. Warning beside the axle load: the wagon
+    stays addressable, only its stated weight cannot be
+    summed.
+    """
+    return core._shaped_family(
+        store, schema, _is_weight, core._past_named_ceilings(WEIGHT_CEILINGS)
+    )
+
+
+# Unit rates in cents, by the widest ceiling each
+# spelling declares: a fare averaged, a fee per tonne or
+# tonne-day, a price per unit or litre, a rate per day,
+# a bonus or penalty per point. The negative side stays
+# with negative_money where its tokens claim the column.
+RATE_CEILINGS = {
+    "average_fare_cents": 1000000,
+    "bonus_cents_per_point": 100000000,
+    "dwell_fee_cents_per_tonne_day": 1000000,
+    "exchange_fee_cents": 1000000,
+    "handling_fee_cents_per_tonne": 1000000,
+    "penalty_cents_per_point": 100000000,
+    "price_cents_per_unit": 100000,
+    "rate_cents_per_day": 10000000,
+    "rate_cents_per_tonne_km": 1000000,
+    "unit_price_cents_per_litre": 100000,
+}
+
+_is_rate = core._named(*RATE_CEILINGS)
+
+
+def rate_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Unit rates past the ceiling each column declares.
+
+    A handling fee is CHECKed to 1000000 cents per tonne
+    and a unit price to 100000, the ceilings settlement
+    boards multiply quantities against. A stored rate
+    past its ceiling is a total written as a rate, or a
+    stray digit, yet a settlement board pricing by the
+    figure bills a thousand tariffs while the register
+    counts the rate stated. Warning beside the negative
+    money: the agreement stays addressable, only its
+    stated rate cannot be priced against, and only the
+    commercial register can say whether the total or
+    the rate was wrong.
+    """
+    return core._shaped_family(store, schema, _is_rate, core._past_named_ceilings(RATE_CEILINGS))
+
+
+# Declared basis points narrower than the whole: a
+# contingency and a discount rate capped well under
+# 10000, a utilisation floor, a share that may not state
+# zero. The basis-point family judges 0..10000; this
+# judges the narrower span each column declares.
+DECLARED_BP_SPANS = {
+    "contingency_bp": (0, 5000),
+    "discount_rate_bp": (0, 2000),
+    "max_utilisation_bp": (1000, 10000),
+    "share_bp": (1, 10000),
+}
+
+_is_declared_bp = core._named(*DECLARED_BP_SPANS)
+
+
+def declared_bp_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Basis points outside the narrower span declared.
+
+    A contingency is CHECKed 0..5000 bp and a discount
+    rate 0..2000, inside the whole the basis-point
+    family judges, and a share 1..10000 so a partner
+    cannot hold nothing. A stored contingency of 9000
+    passes the whole-share judgement yet no capital
+    board can fund it, and a zero share splits revenue
+    to a partner holding none while the register counts
+    the split stated. Warning beside the basis points:
+    the agreement stays addressable, only its stated
+    share cannot be settled against.
+    """
+    return core._shaped_family(
+        store, schema, _is_declared_bp, core._outside_named_spans(DECLARED_BP_SPANS)
+    )
+
+
 # (family name, severity, runner) for the magnitude
 # families, in catalogue order, extended into
 # SHAPE_FAMILIES by railora.data_quality_shapes beside
@@ -139,4 +247,7 @@ MAGNITUDE_FAMILIES = (
     ("service_minute_out_of_range", "warning", service_minute_checks),
     ("closing_minute_out_of_range", "warning", closing_minute_checks),
     ("power_out_of_range", "warning", power_checks),
+    ("weight_out_of_range", "warning", weight_checks),
+    ("rate_out_of_range", "warning", rate_checks),
+    ("declared_bp_out_of_range", "warning", declared_bp_checks),
 )
