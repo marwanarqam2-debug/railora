@@ -347,7 +347,7 @@ class RangesCatalogueDepthTests(CatalogueDepthCase):
 class ExtentsCatalogueDepthTests(CatalogueDepthCase):
     __test__ = True
     families = EXTENTS_FAMILIES
-    following = "foreign_key"
+    following = "service_minute_out_of_range"
     partial: ClassVar[set[str]] = {"padded_side"}
     described: ClassVar[dict[str, str]] = {
         "width_out_of_range": "1000 to 30000",
