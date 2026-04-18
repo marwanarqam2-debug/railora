@@ -89,3 +89,78 @@ class PowerMagnitudeTests(ScratchCase):
             "power_out_of_range",
             "negative_quantity",
         )
+
+
+class WeightMagnitudeTests(ScratchCase):
+    def test_weights_past_their_ceilings_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_wagons (tare_kg INTEGER, weight_kg INTEGER, sand_kg INTEGER)",
+            "INSERT INTO scratch_wagons VALUES (200001, 90000, 4000), "
+            "(40000, 2000001, 4000), (40000, 90000, 100001)",
+            "weight_out_of_range",
+            {"tare_kg": 1, "weight_kg": 1, "sand_kg": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_weights_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_loads (capacity_kg INTEGER, handling_capacity_kg INTEGER)",
+            "INSERT INTO scratch_loads VALUES (10000000, 100000000), (0, 1), (NULL, NULL)",
+            "weight_out_of_range",
+        )
+
+    def test_negative_tare_stays_with_negative_measure(self) -> None:
+        self.left_to(
+            "CREATE TABLE scratch_reverse_wagon (tare_kg INTEGER)",
+            "INSERT INTO scratch_reverse_wagon VALUES (-5)",
+            "weight_out_of_range",
+            "negative_measure",
+        )
+
+
+class RateMagnitudeTests(ScratchCase):
+    def test_rates_past_their_ceilings_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_tariffs (handling_fee_cents_per_tonne INTEGER, "
+            "price_cents_per_unit INTEGER, rate_cents_per_day INTEGER)",
+            "INSERT INTO scratch_tariffs VALUES (1000001, 500, 900), "
+            "(500, 100001, 900), (500, 500, 10000001)",
+            "rate_out_of_range",
+            {
+                "handling_fee_cents_per_tonne": 1,
+                "price_cents_per_unit": 1,
+                "rate_cents_per_day": 1,
+            },
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_rates_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_rates (average_fare_cents INTEGER, "
+            "unit_price_cents_per_litre INTEGER)",
+            "INSERT INTO scratch_rates VALUES (1000000, 100000), (0, 0), (NULL, NULL)",
+            "rate_out_of_range",
+        )
+
+
+class DeclaredBpMagnitudeTests(ScratchCase):
+    def test_basis_points_outside_the_narrower_spans_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_shares (contingency_bp INTEGER, share_bp INTEGER, "
+            "max_utilisation_bp INTEGER)",
+            "INSERT INTO scratch_shares VALUES (9000, 5000, 8500), "
+            "(1000, 0, 8500), (1000, 5000, 999)",
+            "declared_bp_out_of_range",
+            {"contingency_bp": 1, "share_bp": 1, "max_utilisation_bp": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_basis_points_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_splits (discount_rate_bp INTEGER, share_bp INTEGER)",
+            "INSERT INTO scratch_splits VALUES (2000, 10000), (0, 1), (NULL, NULL)",
+            "declared_bp_out_of_range",
+        )
