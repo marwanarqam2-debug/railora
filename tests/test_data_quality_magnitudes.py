@@ -164,3 +164,79 @@ class DeclaredBpMagnitudeTests(ScratchCase):
             "INSERT INTO scratch_splits VALUES (2000, 10000), (0, 1), (NULL, NULL)",
             "declared_bp_out_of_range",
         )
+
+
+class DeclaredPercentMagnitudeTests(ScratchCase):
+    def test_percents_outside_the_declared_spans_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_fares (first_class_percent INTEGER, escalation_percent INTEGER)",
+            "INSERT INTO scratch_fares VALUES (40, 10), (4000, 10), (150, 51)",
+            "declared_percent_out_of_range",
+            {"first_class_percent": 2, "escalation_percent": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_percents_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_multipliers (overtime_percent INTEGER, "
+            "escalation_percent INTEGER)",
+            "INSERT INTO scratch_multipliers VALUES (100, 50), (400, 0), (NULL, NULL)",
+            "declared_percent_out_of_range",
+        )
+
+    def test_negative_percent_stays_with_percent_family(self) -> None:
+        self.left_to(
+            "CREATE TABLE scratch_reverse_fare (first_class_percent INTEGER)",
+            "INSERT INTO scratch_reverse_fare VALUES (-150)",
+            "declared_percent_out_of_range",
+            "percent_out_of_range",
+        )
+
+
+class PointsMagnitudeTests(ScratchCase):
+    def test_points_past_their_ceilings_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_candidates (earth_points INTEGER, total_points INTEGER)",
+            "INSERT INTO scratch_candidates VALUES (101, 500), (40, 1001), (40, 500)",
+            "points_out_of_range",
+            {"earth_points": 1, "total_points": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_points_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_scores_points (earth_points INTEGER, total_points INTEGER)",
+            "INSERT INTO scratch_scores_points VALUES (100, 1000), (0, 0), (NULL, NULL)",
+            "points_out_of_range",
+        )
+
+
+class RequiredCertMagnitudeTests(ScratchCase):
+    def test_blank_required_cert_warns(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_duties (required_cert TEXT)",
+            "INSERT INTO scratch_duties VALUES (' '), ('traction')",
+            "blank_required_cert",
+            {"required_cert": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_padded_required_cert_is_an_error(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_roster_duties (required_cert TEXT)",
+            "INSERT INTO scratch_roster_duties VALUES (' traction'), ('medical')",
+            "padded_required_cert",
+            {"required_cert": 1},
+            "error",
+            partial=True,
+        )
+
+    def test_declared_required_certs_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_assessed (required_cert TEXT)",
+            "INSERT INTO scratch_assessed VALUES ('traction'), ('first_aid'), (NULL)",
+            "padded_required_cert",
+        )
