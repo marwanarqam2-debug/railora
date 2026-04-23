@@ -350,3 +350,39 @@ class SeverityFamilyShareTests(SummaryCase):
         )
         self.assertAlmostEqual(dirty, float(spread["dirty_family_share_percent"]), delta=0.2)  # type: ignore[arg-type]
         self.assertAlmostEqual(clean, float(spread["clean_family_share_percent"]), delta=0.2)  # type: ignore[arg-type]
+
+
+class SeverityCatalogueShareTests(SummaryCase):
+    """Dirty and clean splits against each severity's catalogue."""
+
+    def test_clean_bundle_states_whole_clean_catalogue_shares(self) -> None:
+        clean = self.summary()
+        self.assertEqual(clean["dirty_error_catalogue_share_percent"], 0.0)
+        self.assertEqual(clean["dirty_warning_catalogue_share_percent"], 0.0)
+        self.assertEqual(clean["clean_error_catalogue_share_percent"], 100.0)
+        self.assertEqual(clean["clean_warning_catalogue_share_percent"], 100.0)
+
+    def test_one_dirty_error_is_its_error_catalogue_share(self) -> None:
+        self.store.execute("CREATE TABLE scratch_catalogue_share (ticket_reference TEXT)")
+        self.store.execute("INSERT INTO scratch_catalogue_share VALUES (' TKT-1')")
+        spread = self.summary()
+        dirty = int(spread["error_families_with_findings"])  # type: ignore[arg-type]
+        clean = int(spread["clean_error_families"])  # type: ignore[arg-type]
+        self.assertEqual(
+            spread["dirty_error_catalogue_share_percent"],
+            round(dirty * 100 / (dirty + clean), 1),
+        )
+        self.assertEqual(spread["dirty_warning_catalogue_share_percent"], 0.0)
+        self.assertEqual(spread["clean_warning_catalogue_share_percent"], 100.0)
+
+    def test_catalogue_shares_add_to_the_whole_per_severity(self) -> None:
+        self.store.execute(
+            "CREATE TABLE scratch_catalogue_shares (ticket_reference TEXT, note TEXT)"
+        )
+        self.store.execute("INSERT INTO scratch_catalogue_shares VALUES (' TKT-1', ' ')")
+        spread = self.summary()
+        for severity in ("error", "warning"):
+            total = float(spread[f"dirty_{severity}_catalogue_share_percent"]) + float(  # type: ignore[arg-type]
+                spread[f"clean_{severity}_catalogue_share_percent"]  # type: ignore[arg-type]
+            )
+            self.assertAlmostEqual(total, 100.0, delta=0.2, msg=severity)
