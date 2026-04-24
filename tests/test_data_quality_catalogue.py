@@ -14,6 +14,7 @@ from railora import data_quality
 from railora.data_quality_bounds import BOUNDS_FAMILIES
 from railora.data_quality_extents import EXTENTS_FAMILIES
 from railora.data_quality_limits import LIMITS_FAMILIES
+from railora.data_quality_magnitudes import MAGNITUDE_FAMILIES
 from railora.data_quality_ranges import RANGES_FAMILIES
 from railora.data_quality_spans import SPANS_FAMILIES
 from railora_fixtures import RailoraTestCase, ServiceTestCase
@@ -354,4 +355,17 @@ class ExtentsCatalogueDepthTests(CatalogueDepthCase):
         "distance_out_of_range": "2000000",
         "life_years_out_of_range": "1 to 150",
         "padded_side": "whitespace",
+    }
+
+
+class MagnitudesCatalogueDepthTests(CatalogueDepthCase):
+    __test__ = True
+    families = MAGNITUDE_FAMILIES
+    following = "foreign_key"
+    partial: ClassVar[set[str]] = {"padded_required_cert"}
+    described: ClassVar[dict[str, str]] = {
+        "service_minute_out_of_range": "2879",
+        "closing_minute_out_of_range": "1 to 1440",
+        "weight_out_of_range": "ceiling",
+        "padded_required_cert": "whitespace",
     }
