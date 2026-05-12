@@ -89,6 +89,23 @@ class DataQualityMetricsTests(ServiceTestCase):
             {"width_out_of_range": 1, "padded_side": 1, "blank_side": 0},
         )
 
+    def test_magnitude_family_gauges_move_with_their_findings(self) -> None:
+        self.store.execute(
+            "CREATE TABLE scratch_magnitude_gauges (arrival_min INTEGER, required_cert TEXT)"
+        )
+        self.store.execute(
+            "INSERT INTO scratch_magnitude_gauges VALUES (28800, ' traction'), (600, 'medical')"
+        )
+        exposition = metrics_text(self.store)
+        self.assert_gauges(
+            exposition,
+            {
+                "service_minute_out_of_range": 1,
+                "padded_required_cert": 1,
+                "blank_required_cert": 0,
+            },
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
