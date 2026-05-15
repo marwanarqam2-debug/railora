@@ -364,6 +364,16 @@ answer partial; warnings never do.
 | `day_window_out_of_range` | warning | day windows past declared ceilings |
 | `blank_side` | warning | side blank but present |
 | `padded_side` | error | side padded with whitespace |
+| `service_minute_out_of_range` | warning | service minutes outside the two-day 0..2879 clock |
+| `closing_minute_out_of_range` | warning | closing minutes outside 1..1440 |
+| `power_out_of_range` | warning | power capacities outside declared spans |
+| `weight_out_of_range` | warning | weights past widest declared ceilings |
+| `rate_out_of_range` | warning | unit rates in cents past declared ceilings |
+| `declared_bp_out_of_range` | warning | basis points outside narrower declared spans |
+| `declared_percent_out_of_range` | warning | percents outside declared spans |
+| `points_out_of_range` | warning | points past declared ceilings |
+| `blank_required_cert` | warning | required certificate blank but present |
+| `padded_required_cert` | error | required certificate padded with whitespace |
 | `foreign_key` | error | SQLite foreign-key violations |
 
 Every family is stated in `by_check` even at zero, and every
@@ -372,7 +382,14 @@ zero, so a family that stops running is a shape change, not a
 silent clean bill. Findings name the table and column and
 count the rows; they never carry row contents, so the report
 is safe to paste beside the diagnostics bundle in a bug
-report. The summary counts (`errors`, `warnings`, `issues`)
+report. The diagnostics `coherence_summary` states the
+dirty and clean splits per severity both as shares of
+the whole catalogue (`dirty_error_family_share_percent`
+and kin) and as shares of each severity's own
+catalogue (`dirty_error_catalogue_share_percent`,
+`clean_warning_catalogue_share_percent` and kin), so a
+probe can threshold how much of the error catalogue is
+dirty without dividing by a catalogue mostly warnings. The summary counts (`errors`, `warnings`, `issues`)
 always describe the whole database, whatever `--check`,
 `--table` or `--min-severity` narrowed the findings list to,
 and `partial` follows the error total alone.
