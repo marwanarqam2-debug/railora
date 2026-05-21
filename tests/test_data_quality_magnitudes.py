@@ -8,7 +8,17 @@ column and the neighbours it must leave alone.
 
 from __future__ import annotations
 
-from railora.data_quality_magnitudes import MAGNITUDE_FAMILIES
+from railora.data_quality_magnitudes import (
+    CLOSING_MINUTE_SPANS,
+    DECLARED_BP_SPANS,
+    DECLARED_PERCENT_SPANS,
+    MAGNITUDE_FAMILIES,
+    POINT_CEILINGS,
+    POWER_SPANS,
+    RATE_CEILINGS,
+    SERVICE_MINUTE_SPANS,
+    WEIGHT_CEILINGS,
+)
 from railora_fixtures import RailoraTestCase
 from test_data_quality_refs import ScratchCase, assert_families_wired
 
@@ -239,4 +249,36 @@ class RequiredCertMagnitudeTests(ScratchCase):
             "CREATE TABLE scratch_assessed (required_cert TEXT)",
             "INSERT INTO scratch_assessed VALUES ('traction'), ('first_aid'), (NULL)",
             "padded_required_cert",
+        )
+
+
+class MagnitudeContractTests(RailoraTestCase):
+    """The declared magnitudes state ordered, positive bounds."""
+
+    def test_every_declared_span_is_ordered(self) -> None:
+        spans = (
+            SERVICE_MINUTE_SPANS,
+            CLOSING_MINUTE_SPANS,
+            POWER_SPANS,
+            DECLARED_BP_SPANS,
+            DECLARED_PERCENT_SPANS,
+        )
+        for table in spans:
+            for column, (floor, ceiling) in table.items():
+                with self.subTest(column=column):
+                    self.assertLessEqual(0, floor)
+                    self.assertLess(floor, ceiling)
+
+    def test_every_declared_ceiling_is_positive(self) -> None:
+        for table in (WEIGHT_CEILINGS, RATE_CEILINGS, POINT_CEILINGS):
+            for column, ceiling in table.items():
+                with self.subTest(column=column):
+                    self.assertGreater(ceiling, 0)
+
+    def test_magnitude_severities_are_stated_per_family(self) -> None:
+        severities = {name: severity for name, severity, _runner in MAGNITUDE_FAMILIES}
+        self.assertEqual(severities["padded_required_cert"], "error")
+        self.assertEqual(
+            {severity for name, severity in severities.items() if name != "padded_required_cert"},
+            {"warning"},
         )
