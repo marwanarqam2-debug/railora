@@ -206,7 +206,7 @@ def percent_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     return core._shaped_family(
         store,
         schema,
-        lambda column: column.endswith("_percent"),
+        core._suffixed("_percent"),
         lambda column: (
             core._outside_span(0, 100)(column)
             if column in BOUNDED_PERCENT_COLUMNS

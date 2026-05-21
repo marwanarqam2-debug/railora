@@ -6,6 +6,21 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.91.0] - 2023-12-27
+
+### Added
+- Ten magnitude coherence families in a new leaf module: service
+  minutes outside the two-day clock, closing minutes, power
+  capacities, weights, unit rates, declared basis points and
+  percents, points, and blank/padded required certificates,
+  judged at the widest span each spelling declares.
+- Diagnostics coherence summary within-severity catalogue
+  shares: dirty and clean splits against each severity's own
+  catalogue beside the whole-catalogue shares.
+- Magnitude scratch, contract, catalogue-depth, CLI dispatch
+  and metrics-gauge suites, plus within-severity share suites.
+
+
 ## [0.90.0] - 2023-12-27
 
 ### Added

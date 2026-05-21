@@ -328,7 +328,7 @@ def negative_measure_checks(store: Store, schema: dict[str, list[str]]) -> list[
     return core._shaped_family(
         store,
         schema,
-        lambda column: column.endswith(MEASURE_SUFFIXES) or column == "capacity",
+        core._suffixed(*MEASURE_SUFFIXES, exact=("capacity",)),
         core._below_zero,
     )
 

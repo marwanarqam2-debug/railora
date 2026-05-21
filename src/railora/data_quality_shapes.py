@@ -21,6 +21,7 @@ from railora import data_quality_extents as extents
 from railora import data_quality_forms as forms
 from railora import data_quality_limits as limits
 from railora import data_quality_links as links
+from railora import data_quality_magnitudes as magnitudes
 from railora import data_quality_ranges as ranges
 from railora import data_quality_spans as spans
 from railora import data_quality_spellings as spellings
@@ -452,4 +453,5 @@ SHAPE_FAMILIES = (
     *spans.SPANS_FAMILIES,
     *ranges.RANGES_FAMILIES,
     *extents.EXTENTS_FAMILIES,
+    *magnitudes.MAGNITUDE_FAMILIES,
 )

@@ -255,7 +255,12 @@ def coherence_summary(quality: values.Report) -> values.Report:
     dirty error family makes the bundle partial. The clean
     split is the dirty split read from the other side: how
     many error families judged clean is the strength of a
-    clean verdict. The issue shares state the same split as
+    clean verdict. The within-severity shares state the
+    same split against each severity's own catalogue: a
+    probe gating on how much of the error catalogue is
+    dirty thresholds on that share, not on the share of
+    a catalogue mostly warnings. The issue shares state
+    the same split as
     proportions a probe can threshold, the warning share
     beside the error share rather than left as its complement,
     and the clean-family share beside the dirty-family share
@@ -308,6 +313,12 @@ def coherence_summary(quality: values.Report) -> values.Report:
         )
         summary[f"clean_{severity}_family_share_percent"] = _share_percent(
             len(clean_entries), len(entries)
+        )
+        summary[f"dirty_{severity}_catalogue_share_percent"] = _share_percent(
+            len(dirty_entries), len(dirty_entries) + len(clean_entries)
+        )
+        summary[f"clean_{severity}_catalogue_share_percent"] = _share_percent(
+            len(clean_entries), len(dirty_entries) + len(clean_entries)
         )
     # The dirty-family share states the spread itself as a
     # proportion: findings in a twentieth of the catalogue
