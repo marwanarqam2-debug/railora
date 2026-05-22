@@ -213,6 +213,9 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "points_out_of_range": "warning",
         "blank_required_cert": "warning",
         "padded_required_cert": "error",
+        "wind_out_of_range": "warning",
+        "temperature_out_of_range": "warning",
+        "precipitation_out_of_range": "warning",
         "foreign_key": "error",
     }
 
@@ -361,7 +364,7 @@ class ExtentsCatalogueDepthTests(CatalogueDepthCase):
 class MagnitudesCatalogueDepthTests(CatalogueDepthCase):
     __test__ = True
     families = MAGNITUDE_FAMILIES
-    following = "foreign_key"
+    following = "wind_out_of_range"
     partial: ClassVar[set[str]] = {"padded_required_cert"}
     described: ClassVar[dict[str, str]] = {
         "service_minute_out_of_range": "2879",

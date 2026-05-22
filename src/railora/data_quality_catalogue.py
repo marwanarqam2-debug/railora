@@ -133,6 +133,9 @@ FAMILY_DESCRIPTIONS = {
     "points_out_of_range": "points past the ceiling each column declares",
     "blank_required_cert": "required-certificate columns blank but present, outside its vocabulary",
     "padded_required_cert": "required-cert spellings padded with whitespace no board matches",
+    "wind_out_of_range": "wind or gust readings past the ceiling each column declares",
+    "temperature_out_of_range": "temperatures outside the declared -600 to 600 tenths",
+    "precipitation_out_of_range": "precipitation past the declared 20000 tenths ceiling",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

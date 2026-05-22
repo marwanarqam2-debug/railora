@@ -100,6 +100,7 @@ class LayeringTests(unittest.TestCase):
             "data_quality_links",
             "data_quality_magnitudes",
             "data_quality_ranges",
+            "data_quality_readings",
             "data_quality_refs",
             "data_quality_shapes",
             "data_quality_spans",
