@@ -276,7 +276,11 @@ def coherence_summary(quality: values.Report) -> values.Report:
     splits as catalogue proportions per queue: a probe
     gating on how much of the error catalogue judged
     clean thresholds on that share, not on the count
-    beside a catalogue that grows every round.
+    beside a catalogue that grows every round. The worst
+    family's share of the whole total, stated per
+    severity beside its within-queue share, says whether
+    one queue's worst shape dominates the bundle or only
+    its own queue.
     """
     by_check = quality["by_check"]
     entries = by_check if isinstance(by_check, list) else []
@@ -341,27 +345,30 @@ def coherence_summary(quality: values.Report) -> values.Report:
     summary["worst_family_share_percent"] = _share_percent(
         _entry_issues(worst) if worst is not None else 0, total_issues
     )
-    for severity in ("warning", "error"):
+    # Per severity, stated in one walk: the worst family
+    # named with its count, the queue's issues and their
+    # share of the whole, the worst family's concentration
+    # within its own queue -- a probe triaging the error
+    # queue thresholds on how much of that queue one
+    # family carries, not on a share diluted by warnings
+    # -- and that same worst family against the whole
+    # total, so a probe can tell whether one queue's
+    # worst shape is also the bundle's dominant one
+    # without dividing the counts itself.
+    for severity in ("error", "warning"):
         named = worst_by_severity[severity]
+        worst_issues = _entry_issues(named) if named is not None else 0
         summary[f"worst_{severity}_family"] = named["check"] if named is not None else None
-        summary[f"worst_{severity}_family_issues"] = (
-            _entry_issues(named) if named is not None else 0
-        )
-    for severity in ("error", "warning"):
+        summary[f"worst_{severity}_family_issues"] = worst_issues
         summary[f"{severity}_issues"] = issues_by_severity[severity]
-    for severity in ("error", "warning"):
         summary[f"{severity}_issue_share_percent"] = _share_percent(
             issues_by_severity[severity], total_issues
         )
-    # The concentration within each severity, beside the
-    # whole-total worst share: a probe triaging the error
-    # queue thresholds on how much of that queue one
-    # family carries, not on a share diluted by warnings.
-    for severity in ("error", "warning"):
-        named = worst_by_severity[severity]
         summary[f"worst_{severity}_family_share_percent"] = _share_percent(
-            _entry_issues(named) if named is not None else 0,
-            issues_by_severity[severity],
+            worst_issues, issues_by_severity[severity]
+        )
+        summary[f"worst_{severity}_family_total_share_percent"] = _share_percent(
+            worst_issues, total_issues
         )
     return summary
 
