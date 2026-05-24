@@ -140,6 +140,9 @@ FAMILY_DESCRIPTIONS = {
     "visibility_out_of_range": "visibility or sighting past the ceiling each column declares",
     "adhesion_out_of_range": "adhesion risks outside the declared 0 to 100 span",
     "water_level_out_of_range": "river levels past the declared 50000 millimetre ceiling",
+    "carbon_out_of_range": "carbon wear or grams past the ceiling each column declares",
+    "blank_mitigation": "mitigation columns blank but present, outside its vocabulary",
+    "padded_mitigation": "mitigation spellings padded with whitespace no board matches",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

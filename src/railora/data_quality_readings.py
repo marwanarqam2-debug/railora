@@ -237,6 +237,74 @@ def water_level_checks(store: Store, schema: core.Schema) -> list[values.Report]
     )
 
 
+# Carbon readings, by the ceiling each column declares:
+# contact-wire carbon wear to 1000 tenths of a
+# millimetre, carbon grams per unit to 100000. The
+# negative side stays with the tenths and scaled-measure
+# families, whose suffixes judge each below zero.
+CARBON_CEILINGS = {
+    "carbon_grams_per_unit": 100000,
+    "carbon_tenths_mm": 1000,
+}
+
+_is_carbon = core._named(*CARBON_CEILINGS)
+
+
+def carbon_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Carbon readings past the ceiling each column declares.
+
+    A pantograph carbon strip's wear is CHECKed to 1000
+    tenths of a millimetre and a unit's carbon grams to
+    100000, the ceilings renewal and emissions boards
+    judge against. A stored wear past its ceiling is a
+    whole strip written as its wear, yet a renewal board
+    reading the figure condemns a sound strip while the
+    register counts it inspected. Warning beside the
+    scaled measure: the strip stays addressable, only
+    its stated wear cannot be renewed against.
+    """
+    return core._shaped_family(
+        store, schema, _is_carbon, core._past_named_ceilings(CARBON_CEILINGS)
+    )
+
+
+_is_mitigation = core._named("mitigation")
+
+
+def blank_mitigation_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Mitigation columns filled in with blank text.
+
+    A diagram shortfall states its mitigation -- none,
+    step up, strengthen, accept, cancel the service --
+    from a CHECK vocabulary with no blank member, and
+    planning boards group shortfalls by exactly that
+    word. A blank mitigation claims the shortfall was
+    answered and records none of it, so the shortfall
+    reads as handled while no crew, unit or cancellation
+    was ever arranged. Warning beside the blank
+    required certificate: the shortfall is readable,
+    only its stated answer is missing.
+    """
+    return core._shaped_family(store, schema, _is_mitigation, core._blank_text)
+
+
+def padded_mitigation_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Mitigation spellings padded with whitespace.
+
+    A ``' step_up'`` shortfall passes presence, yet no
+    board filtering on ``step_up`` will ever list it,
+    and the diagram is replanned as if the shortfall
+    needed no extra unit while the register counts the
+    mitigation stated. The vocabulary is CHECKed exact,
+    so a padded spelling arrived after the checks were
+    dropped. Error beside the padded required
+    certificate: mitigation-based reports lose the
+    shortfall while totals keep counting it answered,
+    the grouping lie at diagram scale.
+    """
+    return core._shaped_family(store, schema, _is_mitigation, core._padded_text)
+
+
 # (family name, severity, runner) for the reading
 # families, in catalogue order, extended into
 # SHAPE_FAMILIES by railora.data_quality_shapes beside
@@ -249,4 +317,7 @@ READING_FAMILIES = (
     ("visibility_out_of_range", "warning", visibility_checks),
     ("adhesion_out_of_range", "warning", adhesion_checks),
     ("water_level_out_of_range", "warning", water_level_checks),
+    ("carbon_out_of_range", "warning", carbon_checks),
+    ("blank_mitigation", "warning", blank_mitigation_checks),
+    ("padded_mitigation", "error", padded_mitigation_checks),
 )

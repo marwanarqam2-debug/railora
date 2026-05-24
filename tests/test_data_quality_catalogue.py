@@ -220,6 +220,9 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "visibility_out_of_range": "warning",
         "adhesion_out_of_range": "warning",
         "water_level_out_of_range": "warning",
+        "carbon_out_of_range": "warning",
+        "blank_mitigation": "warning",
+        "padded_mitigation": "error",
         "foreign_key": "error",
     }
 
