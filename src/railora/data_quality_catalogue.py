@@ -136,6 +136,10 @@ FAMILY_DESCRIPTIONS = {
     "wind_out_of_range": "wind or gust readings past the ceiling each column declares",
     "temperature_out_of_range": "temperatures outside the declared -600 to 600 tenths",
     "precipitation_out_of_range": "precipitation past the declared 20000 tenths ceiling",
+    "ground_cover_out_of_range": "snow or vegetation past the ceiling each column declares",
+    "visibility_out_of_range": "visibility or sighting past the ceiling each column declares",
+    "adhesion_out_of_range": "adhesion risks outside the declared 0 to 100 span",
+    "water_level_out_of_range": "river levels past the declared 50000 millimetre ceiling",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

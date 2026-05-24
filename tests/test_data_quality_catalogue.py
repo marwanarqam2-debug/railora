@@ -216,6 +216,10 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "wind_out_of_range": "warning",
         "temperature_out_of_range": "warning",
         "precipitation_out_of_range": "warning",
+        "ground_cover_out_of_range": "warning",
+        "visibility_out_of_range": "warning",
+        "adhesion_out_of_range": "warning",
+        "water_level_out_of_range": "warning",
         "foreign_key": "error",
     }
 

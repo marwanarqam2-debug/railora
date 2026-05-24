@@ -115,6 +115,128 @@ def precipitation_checks(store: Store, schema: core.Schema) -> list[values.Repor
     )
 
 
+# Ground cover, by the ceiling each column declares:
+# snow depth to 500 cm, vegetation height to 3000. The
+# negative side stays with negative_scaled_measure,
+# whose ``_cm`` suffix judges each below zero; this
+# family judges the top a clearance board reads.
+GROUND_COVER_CEILINGS = {
+    "snow_cm": 500,
+    "vegetation_height_cm": 3000,
+}
+
+_is_ground_cover = core._named(*GROUND_COVER_CEILINGS)
+
+
+def ground_cover_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Snow and vegetation past the ceiling each declares.
+
+    A snow reading is CHECKed to 500 cm and a vegetation
+    height to 3000, the ceilings clearance and leaf-fall
+    boards judge a section against. A stored snow depth
+    of 5000 is millimetres in a centimetre column, yet a
+    winter board reading the figure ploughs a section
+    under five metres of imagined snow while the
+    register counts the depth observed. Warning beside
+    the precipitation: the inspection stays addressable,
+    only its stated cover cannot be cleared against.
+    """
+    return core._shaped_family(
+        store, schema, _is_ground_cover, core._past_named_ceilings(GROUND_COVER_CEILINGS)
+    )
+
+
+# Visibility, by the ceiling each column declares: a
+# weather visibility to 100000 m, a crossing sighting
+# distance to 5000. The negative side stays with
+# negative_measure, whose ``_m`` suffix judges each
+# below zero; the sight-distance family claims its own
+# spellings, so these two are judged here.
+VISIBILITY_CEILINGS = {
+    "sighting_m": 5000,
+    "visibility_m": 100000,
+}
+
+_is_visibility = core._named(*VISIBILITY_CEILINGS)
+
+
+def visibility_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Visibility past the ceiling each column declares.
+
+    A fog reading's visibility is CHECKed to 100000 m
+    and a crossing's sighting distance to 5000, the
+    ceilings fog and crossing-risk boards judge against.
+    A stored visibility past its ceiling is a chainage
+    written as a sighting, yet a fog board reading the
+    figure lifts restrictions in a whiteout while the
+    register counts the visibility observed. Warning
+    beside the sight distance: the reading stays
+    addressable, only its stated visibility cannot be
+    restricted against.
+    """
+    return core._shaped_family(
+        store, schema, _is_visibility, core._past_named_ceilings(VISIBILITY_CEILINGS)
+    )
+
+
+# Adhesion risk, by the span each column declares: an
+# observed risk and a restriction's at-least threshold,
+# each 0..100. No suffix family claims these spellings,
+# so the whole declared span is judged here, negative
+# side included.
+ADHESION_COLUMNS = ("adhesion_risk", "adhesion_risk_at_least")
+ADHESION_SPAN = (0, 100)
+
+_is_adhesion = core._named(*ADHESION_COLUMNS)
+
+
+def adhesion_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Adhesion risks outside the declared 0..100 span.
+
+    A leaf-fall reading's adhesion risk is CHECKed
+    0..100 and a treatment restriction's threshold the
+    same, the span sanding boards rank sections by. A
+    stored risk of 900 is a score summed across sections
+    written as one, yet a sanding board ranking by the
+    figure treats one section and starves the rest
+    while the register counts the risk observed. Warning
+    beside the score: the reading stays addressable,
+    only its stated risk cannot be ranked.
+    """
+    return core._shaped_family(store, schema, _is_adhesion, core._outside_span(*ADHESION_SPAN))
+
+
+# Water levels, by the ceiling each column declares: a
+# river level and the flood threshold it is judged
+# against, each to 50000 mm. The negative side stays
+# with negative_measure, whose ``_mm`` suffix judges
+# each below zero; this family judges the top.
+WATER_LEVEL_CEILINGS = {
+    "river_level_mm": 50000,
+    "threshold_mm": 50000,
+}
+
+_is_water_level = core._named(*WATER_LEVEL_CEILINGS)
+
+
+def water_level_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """River levels past the ceiling each column declares.
+
+    A flood watch's river level is CHECKed to 50000 mm
+    and its threshold the same, the pair a flood board
+    subtracts to state the margin. A stored level past
+    the ceiling is a chainage in a level column, yet a
+    flood board reading the figure evacuates a dry
+    valley while the register counts the level watched.
+    Warning beside the precipitation: the watch stays
+    addressable, only its stated level cannot be
+    margined against its threshold.
+    """
+    return core._shaped_family(
+        store, schema, _is_water_level, core._past_named_ceilings(WATER_LEVEL_CEILINGS)
+    )
+
+
 # (family name, severity, runner) for the reading
 # families, in catalogue order, extended into
 # SHAPE_FAMILIES by railora.data_quality_shapes beside
@@ -123,4 +245,8 @@ READING_FAMILIES = (
     ("wind_out_of_range", "warning", wind_checks),
     ("temperature_out_of_range", "warning", temperature_checks),
     ("precipitation_out_of_range", "warning", precipitation_checks),
+    ("ground_cover_out_of_range", "warning", ground_cover_checks),
+    ("visibility_out_of_range", "warning", visibility_checks),
+    ("adhesion_out_of_range", "warning", adhesion_checks),
+    ("water_level_out_of_range", "warning", water_level_checks),
 )
