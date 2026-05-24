@@ -90,3 +90,95 @@ class PrecipitationReadingTests(ScratchCase):
             "precipitation_out_of_range",
             "negative_measure",
         )
+
+
+class GroundCoverReadingTests(ScratchCase):
+    def test_ground_cover_past_the_ceilings_warns(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_cover (snow_cm INTEGER, vegetation_height_cm INTEGER)",
+            "INSERT INTO scratch_cover VALUES (5000, 900), (120, 3001), (500, 3000)",
+            "ground_cover_out_of_range",
+            {"snow_cm": 1, "vegetation_height_cm": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_ground_cover_is_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_clear (snow_cm INTEGER, vegetation_height_cm INTEGER)",
+            "INSERT INTO scratch_clear VALUES (0, 0), (500, 3000), (NULL, NULL)",
+            "ground_cover_out_of_range",
+        )
+
+    def test_negative_snow_stays_with_scaled_measure(self) -> None:
+        self.left_to(
+            "CREATE TABLE scratch_reverse_snow (snow_cm INTEGER)",
+            "INSERT INTO scratch_reverse_snow VALUES (-5)",
+            "ground_cover_out_of_range",
+            "negative_scaled_measure",
+        )
+
+
+class VisibilityReadingTests(ScratchCase):
+    def test_visibility_past_the_ceilings_warns(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_fog (visibility_m INTEGER, sighting_m INTEGER)",
+            "INSERT INTO scratch_fog VALUES (100001, 900), (8000, 5001), (100000, 5000)",
+            "visibility_out_of_range",
+            {"visibility_m": 1, "sighting_m": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_visibility_is_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_clear_air (visibility_m INTEGER, sighting_m INTEGER)",
+            "INSERT INTO scratch_clear_air VALUES (0, 0), (100000, 5000), (NULL, NULL)",
+            "visibility_out_of_range",
+        )
+
+
+class AdhesionReadingTests(ScratchCase):
+    def test_adhesion_outside_the_span_warns(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_leaf (adhesion_risk INTEGER, adhesion_risk_at_least INTEGER)",
+            "INSERT INTO scratch_leaf VALUES (900, 50), (-1, 50), (50, 101)",
+            "adhesion_out_of_range",
+            {"adhesion_risk": 2, "adhesion_risk_at_least": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_adhesion_is_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_grip (adhesion_risk INTEGER)",
+            "INSERT INTO scratch_grip VALUES (0), (100), (NULL)",
+            "adhesion_out_of_range",
+        )
+
+
+class WaterLevelReadingTests(ScratchCase):
+    def test_water_levels_past_the_ceiling_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_river (river_level_mm INTEGER, threshold_mm INTEGER)",
+            "INSERT INTO scratch_river VALUES (50001, 40000), (9000, 99999), (50000, 50000)",
+            "water_level_out_of_range",
+            {"river_level_mm": 1, "threshold_mm": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_water_levels_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_bank (river_level_mm INTEGER, threshold_mm INTEGER)",
+            "INSERT INTO scratch_bank VALUES (0, 1), (50000, 50000), (NULL, NULL)",
+            "water_level_out_of_range",
+        )
+
+    def test_negative_level_stays_with_negative_measure(self) -> None:
+        self.left_to(
+            "CREATE TABLE scratch_reverse_river (river_level_mm INTEGER)",
+            "INSERT INTO scratch_reverse_river VALUES (-5)",
+            "water_level_out_of_range",
+            "negative_measure",
+        )
