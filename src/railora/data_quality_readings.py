@@ -86,9 +86,9 @@ def temperature_checks(store: Store, schema: core.Schema) -> list[values.Report]
 # Precipitation readings in tenths of a millimetre, by
 # the ceiling each column declares: observed rain and a
 # restriction's at-least threshold, each to 20000. The
-# negative side stays with the tenths family, whose
-# suffix judges each below zero; this family judges the
-# top the tenths family leaves open.
+# negative side stays with negative_measure, whose
+# ``_mm`` suffix judges each below zero; this family
+# judges the top that family leaves open.
 PRECIPITATION_CEILINGS = {
     "precip_at_least_tenths_mm": 20000,
     "precip_tenths_mm": 20000,
@@ -240,7 +240,7 @@ def water_level_checks(store: Store, schema: core.Schema) -> list[values.Report]
 # Carbon readings, by the ceiling each column declares:
 # contact-wire carbon wear to 1000 tenths of a
 # millimetre, carbon grams per unit to 100000. The
-# negative side stays with the tenths and scaled-measure
+# negative side stays with the measure and scaled-measure
 # families, whose suffixes judge each below zero.
 CARBON_CEILINGS = {
     "carbon_grams_per_unit": 100000,
