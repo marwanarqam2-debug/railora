@@ -182,3 +182,59 @@ class WaterLevelReadingTests(ScratchCase):
             "water_level_out_of_range",
             "negative_measure",
         )
+
+
+class CarbonReadingTests(ScratchCase):
+    def test_carbon_past_the_ceilings_warns(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_strips (carbon_tenths_mm INTEGER, carbon_grams_per_unit INTEGER)",
+            "INSERT INTO scratch_strips VALUES (1001, 900), (400, 100001), (1000, 100000)",
+            "carbon_out_of_range",
+            {"carbon_tenths_mm": 1, "carbon_grams_per_unit": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_carbon_is_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_sound (carbon_tenths_mm INTEGER, carbon_grams_per_unit INTEGER)",
+            "INSERT INTO scratch_sound VALUES (0, 0), (1000, 100000), (NULL, NULL)",
+            "carbon_out_of_range",
+        )
+
+    def test_negative_wear_stays_with_negative_measure(self) -> None:
+        self.left_to(
+            "CREATE TABLE scratch_reverse_strip (carbon_tenths_mm INTEGER)",
+            "INSERT INTO scratch_reverse_strip VALUES (-5)",
+            "carbon_out_of_range",
+            "negative_measure",
+        )
+
+
+class MitigationReadingTests(ScratchCase):
+    def test_blank_mitigation_warns(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_shortfalls (mitigation TEXT)",
+            "INSERT INTO scratch_shortfalls VALUES (' '), ('step_up')",
+            "blank_mitigation",
+            {"mitigation": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_padded_mitigation_is_an_error(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_diagrams_short (mitigation TEXT)",
+            "INSERT INTO scratch_diagrams_short VALUES (' step_up'), ('none')",
+            "padded_mitigation",
+            {"mitigation": 1},
+            "error",
+            partial=True,
+        )
+
+    def test_declared_mitigations_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_answered (mitigation TEXT)",
+            "INSERT INTO scratch_answered VALUES ('none'), ('strengthen'), (NULL)",
+            "padded_mitigation",
+        )
