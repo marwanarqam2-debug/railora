@@ -16,6 +16,7 @@ from railora.data_quality_extents import EXTENTS_FAMILIES
 from railora.data_quality_limits import LIMITS_FAMILIES
 from railora.data_quality_magnitudes import MAGNITUDE_FAMILIES
 from railora.data_quality_ranges import RANGES_FAMILIES
+from railora.data_quality_readings import READING_FAMILIES
 from railora.data_quality_spans import SPANS_FAMILIES
 from railora_fixtures import RailoraTestCase, ServiceTestCase
 
@@ -378,4 +379,17 @@ class MagnitudesCatalogueDepthTests(CatalogueDepthCase):
         "closing_minute_out_of_range": "1 to 1440",
         "weight_out_of_range": "ceiling",
         "padded_required_cert": "whitespace",
+    }
+
+
+class ReadingsCatalogueDepthTests(CatalogueDepthCase):
+    __test__ = True
+    families = READING_FAMILIES
+    following = "foreign_key"
+    partial: ClassVar[set[str]] = {"padded_mitigation"}
+    described: ClassVar[dict[str, str]] = {
+        "temperature_out_of_range": "-600 to 600",
+        "precipitation_out_of_range": "20000",
+        "water_level_out_of_range": "50000",
+        "padded_mitigation": "whitespace",
     }
