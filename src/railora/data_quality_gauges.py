@@ -108,6 +108,110 @@ def current_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     return _family(store, schema, _is_current, core._past_ceiling(CURRENT_CEILING))
 
 
+# Retail area: a unit's floor area, CHECKed 1..100000
+# square metres. The negative side stays with
+# negative_scaled_measure, whose ``_sqm`` suffix judges
+# below zero; what remains is the zero naming no unit
+# and the figure past every declared letting.
+AREA_CEILING = 100000
+
+_is_area = core._named("area_sqm")
+
+
+def area_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Retail areas of zero or past the declared ceiling.
+
+    A station retail unit's area is CHECKed 1..100000
+    square metres, the span rent boards price a letting
+    against. A stored area past the ceiling is square
+    centimetres in a metre column, yet a rent board
+    reading the figure values a kiosk as a terminus
+    while the register counts the unit let; a zero area
+    lets a unit that occupies nothing. Warning beside
+    the scaled measure: the letting stays addressable,
+    only its stated area cannot be priced.
+    """
+    return _family(store, schema, _is_area, core._zero_or_past(AREA_CEILING))
+
+
+# Delay minutes: the signed minute the negative-minutes
+# family deliberately leaves alone, because early is a
+# fact. Bounded registers CHECK it to 720, 1440 or
+# 10000 minutes by scope, so the widest declared
+# ceiling is judged and the signed side stays honest.
+DELAY_CEILING = 10000
+
+_is_delay = core._named("delay_min")
+
+
+def delay_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Delay minutes past the widest ceiling declared.
+
+    A running record's delay is CHECKed within 10000
+    minutes at its widest, and a prediction's within a
+    day either way, the spans punctuality boards average
+    a route against. A stored delay past the widest
+    ceiling is seconds written as minutes, yet a
+    punctuality board reading the figure writes off a
+    route for a week that never happened while the
+    register counts the service run. Warning beside the
+    signed minute: the record stays addressable, only
+    its stated delay cannot be averaged.
+    """
+    return _family(store, schema, _is_delay, core._past_ceiling(DELAY_CEILING))
+
+
+# Tunnel test measurements: a measured value CHECKed
+# 0..100000000 beside its unit, airflow and lux sharing
+# one shape. No suffix family claims the spelling, so
+# the whole declared span is judged here.
+MEASURED_SPAN = (0, 100000000)
+
+_is_measured = core._named("measured_value")
+
+
+def measured_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Tunnel measurements outside the declared span.
+
+    A tunnel system test's measured value is CHECKed
+    0..100000000 beside the unit that gives it meaning,
+    the span ventilation and lighting boards pass a
+    system against. A stored value past the ceiling is
+    a cumulative counter written as one reading, yet a
+    safety board reading the figure passes a tunnel
+    whose fans were never proved while the register
+    counts the system tested. Warning beside the
+    system: the test stays addressable, only its stated
+    measurement cannot be passed against.
+    """
+    return _family(store, schema, _is_measured, core._outside_span(*MEASURED_SPAN))
+
+
+# Refund tier hours: the hours before departure a tier
+# starts at, CHECKed 0..8760, a year of hours. No
+# suffix family claims the spelling, so the whole
+# declared span is judged here, negative side included.
+HOURS_SPAN = (0, 8760)
+
+_is_hours = core._named("min_hours")
+
+
+def hours_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Refund tier hours outside the declared span.
+
+    A refund policy tier's minimum hours is CHECKed
+    0..8760, the ladder refund boards price a surrender
+    against. A stored figure past the ceiling is
+    minutes written as hours, yet a refund board
+    reading it refuses every surrender inside a year
+    while the register counts the tier stated. Warning
+    beside the advance days: the tier stays
+    addressable, only its stated threshold cannot be
+    refunded against.
+    """
+    return _family(store, schema, _is_hours, core._outside_span(*HOURS_SPAN))
+
+
 # (family name, severity, runner) for the gauge
 # families, in catalogue order, extended into
 # SHAPE_FAMILIES by railora.data_quality_shapes beside
@@ -116,4 +220,8 @@ GAUGE_FAMILIES = (
     ("tally_out_of_range", "warning", tally_checks),
     ("force_out_of_range", "warning", force_checks),
     ("current_out_of_range", "warning", current_checks),
+    ("area_out_of_range", "warning", area_checks),
+    ("delay_out_of_range", "warning", delay_checks),
+    ("measured_value_out_of_range", "warning", measured_checks),
+    ("min_hours_out_of_range", "warning", hours_checks),
 )

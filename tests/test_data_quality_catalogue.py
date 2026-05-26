@@ -227,6 +227,10 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "tally_out_of_range": "warning",
         "force_out_of_range": "warning",
         "current_out_of_range": "warning",
+        "area_out_of_range": "warning",
+        "delay_out_of_range": "warning",
+        "measured_value_out_of_range": "warning",
+        "min_hours_out_of_range": "warning",
         "foreign_key": "error",
     }
 
