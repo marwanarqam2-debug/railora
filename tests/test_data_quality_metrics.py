@@ -106,6 +106,23 @@ class DataQualityMetricsTests(ServiceTestCase):
             },
         )
 
+    def test_reading_family_gauges_move_with_their_findings(self) -> None:
+        self.store.execute(
+            "CREATE TABLE scratch_reading_gauges (gust_kmh INTEGER, mitigation TEXT)"
+        )
+        self.store.execute(
+            "INSERT INTO scratch_reading_gauges VALUES (3500, ' step_up'), (120, 'none')"
+        )
+        exposition = metrics_text(self.store)
+        self.assert_gauges(
+            exposition,
+            {
+                "wind_out_of_range": 1,
+                "padded_mitigation": 1,
+                "blank_mitigation": 0,
+            },
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
