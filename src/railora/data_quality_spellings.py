@@ -78,6 +78,7 @@ def padded_enum_spelling_checks(store: Store, schema: dict[str, list[str]]) -> l
 TALLY_COLUMNS = (
     "entries",
     "exits",
+    "rejected",
     "barriers",
     "bells",
     "lights",

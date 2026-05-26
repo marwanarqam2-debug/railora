@@ -224,6 +224,9 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "carbon_out_of_range": "warning",
         "blank_mitigation": "warning",
         "padded_mitigation": "error",
+        "tally_out_of_range": "warning",
+        "force_out_of_range": "warning",
+        "current_out_of_range": "warning",
         "foreign_key": "error",
     }
 

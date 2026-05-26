@@ -143,6 +143,9 @@ FAMILY_DESCRIPTIONS = {
     "carbon_out_of_range": "carbon wear or grams past the ceiling each column declares",
     "blank_mitigation": "mitigation columns blank but present, outside its vocabulary",
     "padded_mitigation": "mitigation spellings padded with whitespace no board matches",
+    "tally_out_of_range": "gateline tallies past the declared 1000000 ceiling",
+    "force_out_of_range": "brake or uplift forces past the ceiling each column declares",
+    "current_out_of_range": "feeder currents past the declared 20000 amp ceiling",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 
