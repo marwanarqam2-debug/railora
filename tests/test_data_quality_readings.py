@@ -1,21 +1,22 @@
 """Reading families judged on scratch registers.
 
-Each suite writes the corrupt shape a damaged restore
-would hold -- a reading past the span its column
-declares -- then checks the family that claims the
-column and the neighbours it must leave alone.
+Each suite stores the corrupt reading a damaged
+restore would hold -- wind past its ceiling, a river
+past its threshold -- then checks the family claiming
+the column and the neighbours it must leave alone.
 """
 
 from __future__ import annotations
 
-from railora.data_quality_readings import READING_FAMILIES
+import test_data_quality_refs as refs
+from railora import data_quality_readings as readings
 from railora_fixtures import RailoraTestCase
 from test_data_quality_refs import ScratchCase, assert_families_wired
 
 
 class ReadingFamilyWiringTests(RailoraTestCase):
     def test_reading_families_reach_the_catalogue_in_order(self) -> None:
-        assert_families_wired(self, READING_FAMILIES, "wind_out_of_range")
+        assert_families_wired(self, readings.READING_FAMILIES, "wind_out_of_range")
 
 
 class WindReadingTests(ScratchCase):
@@ -238,3 +239,28 @@ class MitigationReadingTests(ScratchCase):
             "INSERT INTO scratch_answered VALUES ('none'), ('strengthen'), (NULL)",
             "padded_mitigation",
         )
+
+
+class ReadingContractTests(RailoraTestCase):
+    """The declared readings state ordered, positive bounds."""
+
+    def test_every_declared_ceiling_is_positive(self) -> None:
+        refs.assert_ceilings_positive(
+            self,
+            (
+                readings.WIND_CEILINGS,
+                readings.PRECIPITATION_CEILINGS,
+                readings.GROUND_COVER_CEILINGS,
+                readings.VISIBILITY_CEILINGS,
+                readings.WATER_LEVEL_CEILINGS,
+                readings.CARBON_CEILINGS,
+            ),
+        )
+
+    def test_signed_spans_are_ordered(self) -> None:
+        for floor, ceiling in (readings.TEMPERATURE_SPAN, readings.ADHESION_SPAN):
+            with self.subTest(span=(floor, ceiling)):
+                self.assertLess(floor, ceiling)
+
+    def test_reading_severities_are_stated_per_family(self) -> None:
+        refs.assert_only_error_family(self, readings.READING_FAMILIES, "padded_mitigation")

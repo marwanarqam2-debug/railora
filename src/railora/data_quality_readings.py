@@ -33,6 +33,7 @@ WIND_CEILINGS = {
 }
 
 _is_wind = core._named(*WIND_CEILINGS)
+_family = core._shaped_family
 
 
 def wind_checks(store: Store, schema: core.Schema) -> list[values.Report]:
@@ -49,7 +50,7 @@ def wind_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     against, and only the weather register can say
     whether the unit or the storm was wrong.
     """
-    return core._shaped_family(store, schema, _is_wind, core._past_named_ceilings(WIND_CEILINGS))
+    return _family(store, schema, _is_wind, core._past_named_ceilings(WIND_CEILINGS))
 
 
 # Temperature readings in tenths of a degree, by the span
@@ -78,9 +79,7 @@ def temperature_checks(store: Store, schema: core.Schema) -> list[values.Report]
     compared, and only the weather register can say
     whether the scale or the season was wrong.
     """
-    return core._shaped_family(
-        store, schema, _is_temperature, core._outside_span(*TEMPERATURE_SPAN)
-    )
+    return _family(store, schema, _is_temperature, core._outside_span(*TEMPERATURE_SPAN))
 
 
 # Precipitation readings in tenths of a millimetre, by
@@ -110,7 +109,7 @@ def precipitation_checks(store: Store, schema: core.Schema) -> list[values.Repor
     level: the reading stays addressable, only its
     stated rain cannot be thresholded against.
     """
-    return core._shaped_family(
+    return _family(
         store, schema, _is_precipitation, core._past_named_ceilings(PRECIPITATION_CEILINGS)
     )
 
@@ -141,7 +140,7 @@ def ground_cover_checks(store: Store, schema: core.Schema) -> list[values.Report
     the precipitation: the inspection stays addressable,
     only its stated cover cannot be cleared against.
     """
-    return core._shaped_family(
+    return _family(
         store, schema, _is_ground_cover, core._past_named_ceilings(GROUND_COVER_CEILINGS)
     )
 
@@ -174,9 +173,7 @@ def visibility_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     addressable, only its stated visibility cannot be
     restricted against.
     """
-    return core._shaped_family(
-        store, schema, _is_visibility, core._past_named_ceilings(VISIBILITY_CEILINGS)
-    )
+    return _family(store, schema, _is_visibility, core._past_named_ceilings(VISIBILITY_CEILINGS))
 
 
 # Adhesion risk, by the span each column declares: an
@@ -203,7 +200,7 @@ def adhesion_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     beside the score: the reading stays addressable,
     only its stated risk cannot be ranked.
     """
-    return core._shaped_family(store, schema, _is_adhesion, core._outside_span(*ADHESION_SPAN))
+    return _family(store, schema, _is_adhesion, core._outside_span(*ADHESION_SPAN))
 
 
 # Water levels, by the ceiling each column declares: a
@@ -232,9 +229,7 @@ def water_level_checks(store: Store, schema: core.Schema) -> list[values.Report]
     addressable, only its stated level cannot be
     margined against its threshold.
     """
-    return core._shaped_family(
-        store, schema, _is_water_level, core._past_named_ceilings(WATER_LEVEL_CEILINGS)
-    )
+    return _family(store, schema, _is_water_level, core._past_named_ceilings(WATER_LEVEL_CEILINGS))
 
 
 # Carbon readings, by the ceiling each column declares:
@@ -263,9 +258,7 @@ def carbon_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     scaled measure: the strip stays addressable, only
     its stated wear cannot be renewed against.
     """
-    return core._shaped_family(
-        store, schema, _is_carbon, core._past_named_ceilings(CARBON_CEILINGS)
-    )
+    return _family(store, schema, _is_carbon, core._past_named_ceilings(CARBON_CEILINGS))
 
 
 _is_mitigation = core._named("mitigation")
@@ -285,7 +278,7 @@ def blank_mitigation_checks(store: Store, schema: core.Schema) -> list[values.Re
     required certificate: the shortfall is readable,
     only its stated answer is missing.
     """
-    return core._shaped_family(store, schema, _is_mitigation, core._blank_text)
+    return _family(store, schema, _is_mitigation, core._blank_text)
 
 
 def padded_mitigation_checks(store: Store, schema: core.Schema) -> list[values.Report]:
@@ -302,7 +295,7 @@ def padded_mitigation_checks(store: Store, schema: core.Schema) -> list[values.R
     shortfall while totals keep counting it answered,
     the grouping lie at diagram scale.
     """
-    return core._shaped_family(store, schema, _is_mitigation, core._padded_text)
+    return _family(store, schema, _is_mitigation, core._padded_text)
 
 
 # (family name, severity, runner) for the reading
