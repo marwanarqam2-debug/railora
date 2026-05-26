@@ -6,6 +6,29 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.92.0] - 2023-12-27
+
+### Added
+- Ten reading coherence families in a new leaf module: wind
+  and gust, temperature, precipitation, ground cover,
+  visibility, adhesion, water level and carbon readings past
+  the span each column declares, and blank/padded mitigation
+  spellings, judged whole where no neighbour family claims
+  the negative side.
+- Diagnostics coherence summary worst-severity total shares:
+  each queue's worst family as a share of all issues beside
+  its within-queue share.
+- Reading scratch, contract, catalogue-depth, CLI dispatch
+  and metrics-gauge suites, plus worst-severity total-share
+  suites.
+
+### Changed
+- Per-severity coherence summary stated in one walk in
+  `diagnostics.py`; shared span, ceiling and severity
+  contract assertions across the magnitude and reading
+  suites.
+
+
 ## [0.91.0] - 2023-12-27
 
 ### Added

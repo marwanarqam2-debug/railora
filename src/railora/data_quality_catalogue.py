@@ -133,6 +133,16 @@ FAMILY_DESCRIPTIONS = {
     "points_out_of_range": "points past the ceiling each column declares",
     "blank_required_cert": "required-certificate columns blank but present, outside its vocabulary",
     "padded_required_cert": "required-cert spellings padded with whitespace no board matches",
+    "wind_out_of_range": "wind or gust readings past the ceiling each column declares",
+    "temperature_out_of_range": "temperatures outside the declared -600 to 600 tenths",
+    "precipitation_out_of_range": "precipitation past the declared 20000 tenths ceiling",
+    "ground_cover_out_of_range": "snow or vegetation past the ceiling each column declares",
+    "visibility_out_of_range": "visibility or sighting past the ceiling each column declares",
+    "adhesion_out_of_range": "adhesion risks outside the declared 0 to 100 span",
+    "water_level_out_of_range": "river levels past the declared 50000 millimetre ceiling",
+    "carbon_out_of_range": "carbon wear or grams past the ceiling each column declares",
+    "blank_mitigation": "mitigation columns blank but present, outside its vocabulary",
+    "padded_mitigation": "mitigation spellings padded with whitespace no board matches",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

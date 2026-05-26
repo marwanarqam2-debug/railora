@@ -260,6 +260,39 @@ of the error catalogue judged clean thresholds on that share
 rather than deriving it from counts beside a growing
 catalogue.
 
+Magnitude families judge values past the magnitude their
+column declares: a service minute outside the two-day
+0..2879 clock, a closing minute outside 1..1440, a power
+capacity outside its declared span, a weight or unit rate
+past the widest ceiling its spelling declares, basis
+points or percents outside the narrower span their column
+declares, points past their ceiling and a blank required
+certificate are warnings, while a required certificate
+padded away from its CHECK vocabulary is an error. The
+coherence summary also states the dirty and clean shares
+within each severity's own catalogue.
+
+Reading families judge stored readings past the span
+their column declares: a wind or gust past its ceiling
+(300 and 350 km/h; the speed family leaves weather
+readings to this one), a temperature outside -600..600
+tenths, precipitation past 20000 tenths of a millimetre,
+snow or vegetation past its ceiling, visibility or a
+sighting distance past its ceiling, an adhesion risk
+outside 0..100, a river level or flood threshold past
+50000 mm, carbon wear or grams past its ceiling and a
+blank mitigation are warnings, while a mitigation padded
+away from its CHECK vocabulary (none, step_up,
+strengthen, accept, cancel_service) is an error. The
+negative side of each reading stays with the measure,
+scaled-measure or quantity family that already claims
+the column, except the signed temperature and the
+adhesion span, which are judged whole. The coherence
+summary also states each severity's worst family as a
+share of all issues beside its within-queue share, so a
+probe can tell whether one queue's worst shape dominates
+the bundle or only its own queue.
+
 The full family catalogue, in report order. Errors make the
 answer partial; warnings never do.
 
@@ -374,6 +407,16 @@ answer partial; warnings never do.
 | `points_out_of_range` | warning | points past declared ceilings |
 | `blank_required_cert` | warning | required certificate blank but present |
 | `padded_required_cert` | error | required certificate padded with whitespace |
+| `wind_out_of_range` | warning | wind/gust readings past declared ceilings |
+| `temperature_out_of_range` | warning | temperatures outside -600..600 tenths |
+| `precipitation_out_of_range` | warning | precipitation past 20000 tenths ceiling |
+| `ground_cover_out_of_range` | warning | snow/vegetation past declared ceilings |
+| `visibility_out_of_range` | warning | visibility/sighting past declared ceilings |
+| `adhesion_out_of_range` | warning | adhesion risks outside 0..100 |
+| `water_level_out_of_range` | warning | river levels past 50000 mm ceiling |
+| `carbon_out_of_range` | warning | carbon wear/grams past declared ceilings |
+| `blank_mitigation` | warning | mitigation blank but present |
+| `padded_mitigation` | error | mitigation padded with whitespace |
 | `foreign_key` | error | SQLite foreign-key violations |
 
 Every family is stated in `by_check` even at zero, and every
@@ -389,7 +432,11 @@ and kin) and as shares of each severity's own
 catalogue (`dirty_error_catalogue_share_percent`,
 `clean_warning_catalogue_share_percent` and kin), so a
 probe can threshold how much of the error catalogue is
-dirty without dividing by a catalogue mostly warnings. The summary counts (`errors`, `warnings`, `issues`)
+dirty without dividing by a catalogue mostly warnings,
+and each severity's worst family as a share of all
+issues (`worst_error_family_total_share_percent`,
+`worst_warning_family_total_share_percent`) beside its
+within-queue share. The summary counts (`errors`, `warnings`, `issues`)
 always describe the whole database, whatever `--check`,
 `--table` or `--min-severity` narrowed the findings list to,
 and `partial` follows the error total alone.

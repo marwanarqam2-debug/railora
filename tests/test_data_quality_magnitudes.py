@@ -20,7 +20,13 @@ from railora.data_quality_magnitudes import (
     WEIGHT_CEILINGS,
 )
 from railora_fixtures import RailoraTestCase
-from test_data_quality_refs import ScratchCase, assert_families_wired
+from test_data_quality_refs import (
+    ScratchCase,
+    assert_ceilings_positive,
+    assert_families_wired,
+    assert_only_error_family,
+    assert_spans_ordered,
+)
 
 
 class MagnitudeFamilyWiringTests(RailoraTestCase):
@@ -256,29 +262,19 @@ class MagnitudeContractTests(RailoraTestCase):
     """The declared magnitudes state ordered, positive bounds."""
 
     def test_every_declared_span_is_ordered(self) -> None:
-        spans = (
-            SERVICE_MINUTE_SPANS,
-            CLOSING_MINUTE_SPANS,
-            POWER_SPANS,
-            DECLARED_BP_SPANS,
-            DECLARED_PERCENT_SPANS,
+        assert_spans_ordered(
+            self,
+            (
+                SERVICE_MINUTE_SPANS,
+                CLOSING_MINUTE_SPANS,
+                POWER_SPANS,
+                DECLARED_BP_SPANS,
+                DECLARED_PERCENT_SPANS,
+            ),
         )
-        for table in spans:
-            for column, (floor, ceiling) in table.items():
-                with self.subTest(column=column):
-                    self.assertLessEqual(0, floor)
-                    self.assertLess(floor, ceiling)
 
     def test_every_declared_ceiling_is_positive(self) -> None:
-        for table in (WEIGHT_CEILINGS, RATE_CEILINGS, POINT_CEILINGS):
-            for column, ceiling in table.items():
-                with self.subTest(column=column):
-                    self.assertGreater(ceiling, 0)
+        assert_ceilings_positive(self, (WEIGHT_CEILINGS, RATE_CEILINGS, POINT_CEILINGS))
 
     def test_magnitude_severities_are_stated_per_family(self) -> None:
-        severities = {name: severity for name, severity, _runner in MAGNITUDE_FAMILIES}
-        self.assertEqual(severities["padded_required_cert"], "error")
-        self.assertEqual(
-            {severity for name, severity in severities.items() if name != "padded_required_cert"},
-            {"warning"},
-        )
+        assert_only_error_family(self, MAGNITUDE_FAMILIES, "padded_required_cert")

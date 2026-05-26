@@ -386,3 +386,30 @@ class SeverityCatalogueShareTests(SummaryCase):
                 spread[f"clean_{severity}_catalogue_share_percent"]  # type: ignore[arg-type]
             )
             self.assertAlmostEqual(total, 100.0, delta=0.2, msg=severity)
+
+
+class WorstSeverityTotalShareTests(SummaryCase):
+    """Each queue's worst family against the whole total."""
+
+    def test_clean_bundle_states_zero_total_shares(self) -> None:
+        clean = self.summary()
+        self.assertEqual(clean["worst_error_family_total_share_percent"], 0.0)
+        self.assertEqual(clean["worst_warning_family_total_share_percent"], 0.0)
+
+    def test_mixed_bundle_splits_the_total_between_queues(self) -> None:
+        self.store.execute("CREATE TABLE scratch_total_shares (ticket_reference TEXT, note TEXT)")
+        self.store.execute(
+            "INSERT INTO scratch_total_shares VALUES (' TKT-1', ' '), ('TKT-2', ' ')"
+        )
+        mixed = self.summary()
+        self.assertEqual(mixed["worst_error_family_total_share_percent"], 33.3)
+        self.assertEqual(mixed["worst_warning_family_total_share_percent"], 66.7)
+        self.assertEqual(mixed["worst_error_family_share_percent"], 100.0)
+        self.assertEqual(mixed["worst_warning_family_share_percent"], 100.0)
+
+    def test_warning_only_bundle_gives_the_warning_queue_the_total(self) -> None:
+        self.store.execute("CREATE TABLE scratch_warning_total (note TEXT)")
+        self.store.execute("INSERT INTO scratch_warning_total VALUES (' '), (' ')")
+        warned = self.summary()
+        self.assertEqual(warned["worst_warning_family_total_share_percent"], 100.0)
+        self.assertEqual(warned["worst_error_family_total_share_percent"], 0.0)

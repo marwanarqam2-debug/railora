@@ -31,6 +31,35 @@ def assert_families_wired(case: RailoraTestCase, families: object, first: str) -
         case.assertIn(name, catalogue_names)
 
 
+def assert_spans_ordered(
+    case: RailoraTestCase, tables: tuple[dict[str, tuple[int, int]], ...]
+) -> None:
+    """Every declared span states an ordered floor and ceiling."""
+    for table in tables:
+        for column, (floor, ceiling) in table.items():
+            with case.subTest(column=column):
+                case.assertLessEqual(0, floor)
+                case.assertLess(floor, ceiling)
+
+
+def assert_ceilings_positive(case: RailoraTestCase, tables: tuple[dict[str, int], ...]) -> None:
+    """Every declared ceiling states a positive bound."""
+    for table in tables:
+        for column, ceiling in table.items():
+            with case.subTest(column=column):
+                case.assertGreater(ceiling, 0)
+
+
+def assert_only_error_family(case: RailoraTestCase, families: object, error_family: str) -> None:
+    """One named family is the tuple's only error; the rest warn."""
+    severities = {name: severity for name, severity, _runner in families}  # type: ignore[union-attr]
+    case.assertEqual(severities[error_family], "error")
+    case.assertEqual(
+        {severity for name, severity in severities.items() if name != error_family},
+        {"warning"},
+    )
+
+
 class ScratchCase(RailoraTestCase):
     """One scratch register judged family by family.
 

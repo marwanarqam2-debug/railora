@@ -576,5 +576,54 @@ class MagnitudesFamilyDispatchTests(DispatchCase):
         self.assertLess(float(summary["clean_error_catalogue_share_percent"]), 100.0)  # type: ignore[arg-type]
 
 
+class ReadingsFamilyDispatchTests(DispatchCase):
+    """Reading families through the parser: partial follows severity."""
+
+    def test_wind_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_weather (gust_kmh INTEGER)",
+            "INSERT INTO cli_weather VALUES (3500)",
+            "wind_out_of_range",
+        )
+
+    def test_temperature_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_temps (temp_tenths_c INTEGER)",
+            "INSERT INTO cli_temps VALUES (-601)",
+            "temperature_out_of_range",
+        )
+
+    def test_adhesion_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_leaf (adhesion_risk INTEGER)",
+            "INSERT INTO cli_leaf VALUES (900)",
+            "adhesion_out_of_range",
+        )
+
+    def test_carbon_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_strips (carbon_tenths_mm INTEGER)",
+            "INSERT INTO cli_strips VALUES (1001)",
+            "carbon_out_of_range",
+        )
+
+    def test_padded_mitigation_cli_answers_partial(self) -> None:
+        self.answers_partial(
+            "CREATE TABLE cli_shortfalls (mitigation TEXT)",
+            "INSERT INTO cli_shortfalls VALUES (' step_up')",
+            "padded_mitigation",
+            "mitigation",
+        )
+
+    def test_diagnostics_cli_states_the_total_shares(self) -> None:
+        status, summary = self.diagnostics_summary(
+            "CREATE TABLE cli_total_shares (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO cli_total_shares VALUES (' TKT-1', ' ')",
+        )
+        self.assertEqual(status, 1)
+        self.assertEqual(summary["worst_error_family_total_share_percent"], 50.0)
+        self.assertEqual(summary["worst_warning_family_total_share_percent"], 50.0)
+
+
 if __name__ == "__main__":
     unittest.main()
