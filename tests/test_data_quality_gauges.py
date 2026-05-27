@@ -99,3 +99,87 @@ class CurrentGaugeTests(ScratchCase):
             "current_out_of_range",
             "negative_scaled_measure",
         )
+
+
+class AreaGaugeTests(ScratchCase):
+    def test_area_zero_or_past_the_ceiling_warns(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_units_let (area_sqm INTEGER)",
+            "INSERT INTO scratch_units_let VALUES (0), (100001), (100000), (1)",
+            "area_out_of_range",
+            {"area_sqm": 2},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_areas_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_kiosks (area_sqm INTEGER)",
+            "INSERT INTO scratch_kiosks VALUES (12), (100000), (NULL)",
+            "area_out_of_range",
+        )
+
+    def test_negative_area_stays_with_scaled_measure(self) -> None:
+        self.left_to(
+            "CREATE TABLE scratch_reverse_unit (area_sqm INTEGER)",
+            "INSERT INTO scratch_reverse_unit VALUES (-5)",
+            "area_out_of_range",
+            "negative_scaled_measure",
+        )
+
+
+class DelayGaugeTests(ScratchCase):
+    def test_delay_past_the_widest_ceiling_warns(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_running_late (delay_min INTEGER)",
+            "INSERT INTO scratch_running_late VALUES (10001), (10000), (720)",
+            "delay_out_of_range",
+            {"delay_min": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_signed_delay_is_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_early (delay_min INTEGER)",
+            "INSERT INTO scratch_early VALUES (-720), (0), (1440), (NULL)",
+            "delay_out_of_range",
+        )
+
+
+class MeasuredGaugeTests(ScratchCase):
+    def test_measured_values_outside_the_span_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_tunnel_tests (measured_value INTEGER)",
+            "INSERT INTO scratch_tunnel_tests VALUES (100000001), (-1), (100000000)",
+            "measured_value_out_of_range",
+            {"measured_value": 2},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_measurements_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_fans_proved (measured_value INTEGER)",
+            "INSERT INTO scratch_fans_proved VALUES (0), (100000000), (NULL)",
+            "measured_value_out_of_range",
+        )
+
+
+class HoursGaugeTests(ScratchCase):
+    def test_tier_hours_outside_the_span_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_refund_tiers (min_hours INTEGER)",
+            "INSERT INTO scratch_refund_tiers VALUES (8761), (-1), (8760)",
+            "min_hours_out_of_range",
+            {"min_hours": 2},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_tier_hours_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_tiers_stated (min_hours INTEGER)",
+            "INSERT INTO scratch_tiers_stated VALUES (0), (8760), (NULL)",
+            "min_hours_out_of_range",
+        )
