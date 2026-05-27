@@ -280,7 +280,12 @@ def coherence_summary(quality: values.Report) -> values.Report:
     family's share of the whole total, stated per
     severity beside its within-queue share, says whether
     one queue's worst shape dominates the bundle or only
-    its own queue.
+    its own queue. The issue total and the worst
+    family's severity are stated beside its name, so a
+    probe reading the concentration needs neither the
+    per-severity counts summed nor the catalogue opened
+    to learn whether the dominant shape can make the
+    bundle partial.
     """
     by_check = quality["by_check"]
     entries = by_check if isinstance(by_check, list) else []
@@ -335,7 +340,9 @@ def coherence_summary(quality: values.Report) -> values.Report:
     # branches on, the same reason the warning issue share
     # is stated beside the error share.
     summary["clean_family_share_percent"] = _share_percent(len(clean), len(entries))
+    summary["total_issues"] = total_issues
     summary["worst_family"] = worst["check"] if worst is not None else None
+    summary["worst_family_severity"] = worst["severity"] if worst is not None else None
     summary["worst_family_issues"] = _entry_issues(worst) if worst is not None else 0
     # The concentration as a proportion: the dirty-family
     # share says how widely findings spread, this says how
