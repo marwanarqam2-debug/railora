@@ -150,6 +150,9 @@ FAMILY_DESCRIPTIONS = {
     "delay_out_of_range": "delay minutes past the widest declared 10000 ceiling",
     "measured_value_out_of_range": "tunnel measurements outside the declared 0 to 100000000 span",
     "min_hours_out_of_range": "refund tier hours outside the declared 0 to 8760 span",
+    "rank_out_of_range": "fare bucket ranks past the declared 20 ceiling",
+    "blank_phenomenon": "phenomenon columns blank but present, outside its vocabulary",
+    "padded_phenomenon": "phenomenon spellings padded with whitespace no board matches",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

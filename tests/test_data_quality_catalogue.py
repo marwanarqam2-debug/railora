@@ -231,6 +231,9 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "delay_out_of_range": "warning",
         "measured_value_out_of_range": "warning",
         "min_hours_out_of_range": "warning",
+        "rank_out_of_range": "warning",
+        "blank_phenomenon": "warning",
+        "padded_phenomenon": "error",
         "foreign_key": "error",
     }
 

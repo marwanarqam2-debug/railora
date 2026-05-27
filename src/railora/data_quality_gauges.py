@@ -212,6 +212,68 @@ def hours_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     return _family(store, schema, _is_hours, core._outside_span(*HOURS_SPAN))
 
 
+# Fare bucket rank: CHECKed 1..20 in the bucket
+# register. The non-positive position family claims
+# zero and below beside the platform; this family
+# judges the top that family leaves open.
+RANK_CEILING = 20
+
+_is_rank = core._named("rank")
+
+
+def rank_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Fare bucket ranks past the declared ceiling.
+
+    A fare bucket's rank is CHECKed 1..20, the ladder
+    revenue boards open and close buckets by. A stored
+    rank past the ceiling is a bucket code's number
+    written as its rank, yet a revenue board reading
+    the figure holds the cheapest bucket shut behind
+    nineteen that do not exist while the register
+    counts it ranked. Warning beside the position: the
+    bucket stays addressable, only its stated rank
+    cannot be opened against.
+    """
+    return _family(store, schema, _is_rank, core._past_ceiling(RANK_CEILING))
+
+
+_is_phenomenon = core._named("phenomenon", "trigger_phenomenon")
+
+
+def blank_phenomenon_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Phenomenon columns filled in with blank text.
+
+    A weather reading states its phenomenon -- wind,
+    rain, snow, ice, heat, fog, leaf fall, flood -- and
+    a seasonal plan its trigger phenomenon, each from a
+    CHECK vocabulary with no blank member, and weather
+    boards group restrictions by exactly that word. A
+    blank phenomenon claims a reading was taken and
+    records none of what was read, so the restriction
+    reads as weather-driven while no wind, flood or
+    frost was ever named. Warning beside the blank
+    mitigation: the reading is readable, only its
+    stated weather is missing.
+    """
+    return _family(store, schema, _is_phenomenon, core._blank_text)
+
+
+def padded_phenomenon_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Phenomenon spellings padded with whitespace.
+
+    A ``' fog'`` reading passes presence, yet no board
+    filtering on ``fog`` will ever list it, and the
+    line is replanned as if visibility were clear while
+    the register counts the phenomenon stated. The
+    vocabulary is CHECKed exact, so a padded spelling
+    arrived after the checks were dropped. Error beside
+    the padded mitigation: phenomenon-based reports
+    lose the reading while totals keep counting it
+    observed, the grouping lie at weather scale.
+    """
+    return _family(store, schema, _is_phenomenon, core._padded_text)
+
+
 # (family name, severity, runner) for the gauge
 # families, in catalogue order, extended into
 # SHAPE_FAMILIES by railora.data_quality_shapes beside
@@ -224,4 +286,7 @@ GAUGE_FAMILIES = (
     ("delay_out_of_range", "warning", delay_checks),
     ("measured_value_out_of_range", "warning", measured_checks),
     ("min_hours_out_of_range", "warning", hours_checks),
+    ("rank_out_of_range", "warning", rank_checks),
+    ("blank_phenomenon", "warning", blank_phenomenon_checks),
+    ("padded_phenomenon", "error", padded_phenomenon_checks),
 )
