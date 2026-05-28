@@ -183,3 +183,86 @@ class HoursGaugeTests(ScratchCase):
             "INSERT INTO scratch_tiers_stated VALUES (0), (8760), (NULL)",
             "min_hours_out_of_range",
         )
+
+
+class RankGaugeTests(ScratchCase):
+    def test_rank_past_the_ceiling_warns(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_buckets (rank INTEGER)",
+            "INSERT INTO scratch_buckets VALUES (21), (20), (1)",
+            "rank_out_of_range",
+            {"rank": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_ranks_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_ladder (rank INTEGER)",
+            "INSERT INTO scratch_ladder VALUES (1), (20), (NULL)",
+            "rank_out_of_range",
+        )
+
+    def test_non_positive_rank_stays_with_position(self) -> None:
+        self.left_to(
+            "CREATE TABLE scratch_unranked (rank INTEGER)",
+            "INSERT INTO scratch_unranked VALUES (0)",
+            "rank_out_of_range",
+            "non_positive_position",
+        )
+
+
+class PhenomenonGaugeTests(ScratchCase):
+    def test_blank_phenomenon_warns(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_readings_blank (phenomenon TEXT, trigger_phenomenon TEXT)",
+            "INSERT INTO scratch_readings_blank VALUES (' ', 'fog'), ('rain', ' ')",
+            "blank_phenomenon",
+            {"phenomenon": 1, "trigger_phenomenon": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_padded_phenomenon_is_an_error(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_plans_padded (trigger_phenomenon TEXT)",
+            "INSERT INTO scratch_plans_padded VALUES (' fog'), ('wind')",
+            "padded_phenomenon",
+            {"trigger_phenomenon": 1},
+            "error",
+            partial=True,
+        )
+
+    def test_declared_phenomena_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_weather_stated (phenomenon TEXT)",
+            "INSERT INTO scratch_weather_stated VALUES ('fog'), ('leaf_fall'), (NULL)",
+            "padded_phenomenon",
+        )
+
+
+class GaugeContractTests(RailoraTestCase):
+    """The declared gauges state ordered, positive bounds."""
+
+    def test_every_declared_ceiling_is_positive(self) -> None:
+        refs.assert_ceilings_positive(
+            self,
+            (gauges.TALLY_CEILINGS, gauges.FORCE_CEILINGS),
+        )
+        for ceiling in (
+            gauges.CURRENT_CEILING,
+            gauges.AREA_CEILING,
+            gauges.DELAY_CEILING,
+            gauges.RANK_CEILING,
+        ):
+            with self.subTest(ceiling=ceiling):
+                self.assertGreater(ceiling, 0)
+
+    def test_gauge_spans_are_ordered(self) -> None:
+        for floor, ceiling in (gauges.MEASURED_SPAN, gauges.HOURS_SPAN):
+            with self.subTest(span=(floor, ceiling)):
+                self.assertLessEqual(0, floor)
+                self.assertLess(floor, ceiling)
+
+    def test_gauge_severities_are_stated_per_family(self) -> None:
+        refs.assert_only_error_family(self, gauges.GAUGE_FAMILIES, "padded_phenomenon")
