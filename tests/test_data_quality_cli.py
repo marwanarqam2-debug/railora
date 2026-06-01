@@ -625,5 +625,54 @@ class ReadingsFamilyDispatchTests(DispatchCase):
         self.assertEqual(summary["worst_warning_family_total_share_percent"], 50.0)
 
 
+class GaugesFamilyDispatchTests(DispatchCase):
+    """Gauge families through the parser: partial follows severity."""
+
+    def test_tally_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_gates (entries INTEGER)",
+            "INSERT INTO cli_gates VALUES (1000001)",
+            "tally_out_of_range",
+        )
+
+    def test_delay_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_late (delay_min INTEGER)",
+            "INSERT INTO cli_late VALUES (10001)",
+            "delay_out_of_range",
+        )
+
+    def test_rank_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_buckets (rank INTEGER)",
+            "INSERT INTO cli_buckets VALUES (21)",
+            "rank_out_of_range",
+        )
+
+    def test_measured_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_tunnel_tests (measured_value INTEGER)",
+            "INSERT INTO cli_tunnel_tests VALUES (100000001)",
+            "measured_value_out_of_range",
+        )
+
+    def test_padded_phenomenon_cli_answers_partial(self) -> None:
+        self.answers_partial(
+            "CREATE TABLE cli_weather_plans (trigger_phenomenon TEXT)",
+            "INSERT INTO cli_weather_plans VALUES (' fog')",
+            "padded_phenomenon",
+            "trigger_phenomenon",
+        )
+
+    def test_diagnostics_cli_states_total_and_worst_severity(self) -> None:
+        status, summary = self.diagnostics_summary(
+            "CREATE TABLE cli_totals (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO cli_totals VALUES (' TKT-1', ' ')",
+        )
+        self.assertEqual(status, 1)
+        self.assertEqual(summary["total_issues"], 2)
+        self.assertIn(summary["worst_family_severity"], ("error", "warning"))
+
+
 if __name__ == "__main__":
     unittest.main()
