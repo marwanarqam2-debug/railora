@@ -123,6 +123,21 @@ class DataQualityMetricsTests(ServiceTestCase):
             },
         )
 
+    def test_gauge_family_gauges_move_with_their_findings(self) -> None:
+        self.store.execute("CREATE TABLE scratch_gauge_gauges (entries INTEGER, phenomenon TEXT)")
+        self.store.execute(
+            "INSERT INTO scratch_gauge_gauges VALUES (1000001, ' fog'), (900, 'rain')"
+        )
+        exposition = metrics_text(self.store)
+        self.assert_gauges(
+            exposition,
+            {
+                "tally_out_of_range": 1,
+                "padded_phenomenon": 1,
+                "blank_phenomenon": 0,
+            },
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
