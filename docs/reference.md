@@ -293,6 +293,26 @@ share of all issues beside its within-queue share, so a
 probe can tell whether one queue's worst shape dominates
 the bundle or only its own queue.
 
+Gauge families judge tallies and forces past the top
+their column declares: a gateline tally past 1000000, a
+brake or uplift force past its ceiling, a feeder
+current past 20000 A, a retail area of zero or past
+100000 square metres, a delay past the widest declared
+10000 minutes (the signed side stays honest), a tunnel
+measurement outside 0..100000000, refund tier hours
+outside 0..8760, a fare bucket rank past 20 and a
+blank phenomenon are warnings, while a phenomenon
+padded away from its CHECK vocabulary (wind, rain,
+snow, ice, heat, fog, leaf_fall, flood) is an error.
+The negative side of each gauge stays with the tally,
+scaled-measure or position family that already claims
+the column, except the measured value and tier hours,
+which are judged whole. The coherence summary also
+states the total issue count and the worst family's
+severity beside its name, so a probe can tell whether
+the dominant shape can make the bundle partial without
+summing the per-severity counts.
+
 The full family catalogue, in report order. Errors make the
 answer partial; warnings never do.
 
@@ -417,6 +437,16 @@ answer partial; warnings never do.
 | `carbon_out_of_range` | warning | carbon wear/grams past declared ceilings |
 | `blank_mitigation` | warning | mitigation blank but present |
 | `padded_mitigation` | error | mitigation padded with whitespace |
+| `tally_out_of_range` | warning | gateline tallies past 1000000 ceiling |
+| `force_out_of_range` | warning | brake/uplift forces past declared ceilings |
+| `current_out_of_range` | warning | feeder currents past 20000 A ceiling |
+| `area_out_of_range` | warning | retail areas outside 1..100000 sqm |
+| `delay_out_of_range` | warning | delay minutes past widest 10000 ceiling |
+| `measured_value_out_of_range` | warning | tunnel measurements outside 0..100000000 |
+| `min_hours_out_of_range` | warning | refund tier hours outside 0..8760 |
+| `rank_out_of_range` | warning | fare bucket ranks past 20 ceiling |
+| `blank_phenomenon` | warning | phenomenon blank but present |
+| `padded_phenomenon` | error | phenomenon padded with whitespace |
 | `foreign_key` | error | SQLite foreign-key violations |
 
 Every family is stated in `by_check` even at zero, and every
@@ -436,7 +466,9 @@ dirty without dividing by a catalogue mostly warnings,
 and each severity's worst family as a share of all
 issues (`worst_error_family_total_share_percent`,
 `worst_warning_family_total_share_percent`) beside its
-within-queue share. The summary counts (`errors`, `warnings`, `issues`)
+within-queue share, and the total issue count with the
+worst family's severity (`total_issues`,
+`worst_family_severity`) beside its name. The summary counts (`errors`, `warnings`, `issues`)
 always describe the whole database, whatever `--check`,
 `--table` or `--min-severity` narrowed the findings list to,
 and `partial` follows the error total alone.
