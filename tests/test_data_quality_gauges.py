@@ -249,20 +249,20 @@ class GaugeContractTests(RailoraTestCase):
             self,
             (gauges.TALLY_CEILINGS, gauges.FORCE_CEILINGS),
         )
-        for ceiling in (
-            gauges.CURRENT_CEILING,
-            gauges.AREA_CEILING,
-            gauges.DELAY_CEILING,
-            gauges.RANK_CEILING,
-        ):
-            with self.subTest(ceiling=ceiling):
-                self.assertGreater(ceiling, 0)
+        refs.assert_single_ceilings_positive(
+            self,
+            (
+                gauges.CURRENT_CEILING,
+                gauges.AREA_CEILING,
+                gauges.DELAY_CEILING,
+                gauges.RANK_CEILING,
+            ),
+        )
 
     def test_gauge_spans_are_ordered(self) -> None:
-        for floor, ceiling in (gauges.MEASURED_SPAN, gauges.HOURS_SPAN):
-            with self.subTest(span=(floor, ceiling)):
-                self.assertLessEqual(0, floor)
-                self.assertLess(floor, ceiling)
+        refs.assert_span_tuples_ordered(
+            self, (gauges.MEASURED_SPAN, gauges.HOURS_SPAN), nonnegative=True
+        )
 
     def test_gauge_severities_are_stated_per_family(self) -> None:
         refs.assert_only_error_family(self, gauges.GAUGE_FAMILIES, "padded_phenomenon")
