@@ -47,96 +47,63 @@ class DataQualityMetricsTests(ServiceTestCase):
             self.assertIn(f"# TYPE {metric} gauge", text)
             self.assertIn(f"# HELP {metric} ", text)
 
-    def test_link_family_gauges_move_with_their_findings(self) -> None:
-        self.store.execute("CREATE TABLE scratch_gauges (ticket_reference TEXT, priority INTEGER)")
-        self.store.execute("INSERT INTO scratch_gauges VALUES (' TKT-1', 0), ('TKT-2', 5)")
-        exposition = metrics_text(self.store)
-        self.assert_gauges(
-            exposition,
+    # One scenario per coherence leaf: a scratch register
+    # carrying one warning and one error finding, with the
+    # blank neighbour stated at zero. Stated as a table so
+    # a new leaf adds a row, not a restated method.
+    LEAF_GAUGE_SCENARIOS = (
+        (
+            "links",
+            "CREATE TABLE scratch_gauges (ticket_reference TEXT, priority INTEGER)",
+            "INSERT INTO scratch_gauges VALUES (' TKT-1', 0), ('TKT-2', 5)",
             {"padded_linked_reference": 1, "priority_out_of_range": 1, "malformed_checksum": 0},
-        )
-
-    def test_spans_family_gauges_move_with_their_findings(self) -> None:
-        self.store.execute(
-            "CREATE TABLE scratch_span_gauges (sight_distance_m INTEGER, system TEXT)"
-        )
-        self.store.execute("INSERT INTO scratch_span_gauges VALUES (50000, ' aws'), (800, 'aws')")
-        exposition = metrics_text(self.store)
-        self.assert_gauges(
-            exposition,
+        ),
+        (
+            "spans",
+            "CREATE TABLE scratch_span_gauges (sight_distance_m INTEGER, system TEXT)",
+            "INSERT INTO scratch_span_gauges VALUES (50000, ' aws'), (800, 'aws')",
             {"sight_distance_out_of_range": 1, "padded_system": 1, "blank_system": 0},
-        )
-
-    def test_ranges_family_gauges_move_with_their_findings(self) -> None:
-        self.store.execute(
-            "CREATE TABLE scratch_range_gauges (chainage_m INTEGER, condition_grade TEXT)"
-        )
-        self.store.execute(
-            "INSERT INTO scratch_range_gauges VALUES (5000000, ' poor'), (900, 'fair')"
-        )
-        exposition = metrics_text(self.store)
-        self.assert_gauges(
-            exposition,
+        ),
+        (
+            "ranges",
+            "CREATE TABLE scratch_range_gauges (chainage_m INTEGER, condition_grade TEXT)",
+            "INSERT INTO scratch_range_gauges VALUES (5000000, ' poor'), (900, 'fair')",
             {"chainage_out_of_range": 1, "padded_condition_grade": 1, "blank_condition_grade": 0},
-        )
-
-    def test_extents_family_gauges_move_with_their_findings(self) -> None:
-        self.store.execute("CREATE TABLE scratch_extent_gauges (width_mm INTEGER, side TEXT)")
-        self.store.execute("INSERT INTO scratch_extent_gauges VALUES (30, ' up'), (4500, 'up')")
-        exposition = metrics_text(self.store)
-        self.assert_gauges(
-            exposition,
+        ),
+        (
+            "extents",
+            "CREATE TABLE scratch_extent_gauges (width_mm INTEGER, side TEXT)",
+            "INSERT INTO scratch_extent_gauges VALUES (30, ' up'), (4500, 'up')",
             {"width_out_of_range": 1, "padded_side": 1, "blank_side": 0},
-        )
+        ),
+        (
+            "magnitudes",
+            "CREATE TABLE scratch_magnitude_gauges (arrival_min INTEGER, required_cert TEXT)",
+            "INSERT INTO scratch_magnitude_gauges VALUES (28800, ' traction'), (600, 'medical')",
+            {"service_minute_out_of_range": 1, "padded_required_cert": 1, "blank_required_cert": 0},
+        ),
+        (
+            "readings",
+            "CREATE TABLE scratch_reading_gauges (gust_kmh INTEGER, mitigation TEXT)",
+            "INSERT INTO scratch_reading_gauges VALUES (3500, ' step_up'), (120, 'none')",
+            {"wind_out_of_range": 1, "padded_mitigation": 1, "blank_mitigation": 0},
+        ),
+        (
+            "gauges",
+            "CREATE TABLE scratch_gauge_gauges (entries INTEGER, phenomenon TEXT)",
+            "INSERT INTO scratch_gauge_gauges VALUES (1000001, ' fog'), (900, 'rain')",
+            {"tally_out_of_range": 1, "padded_phenomenon": 1, "blank_phenomenon": 0},
+        ),
+    )
 
-    def test_magnitude_family_gauges_move_with_their_findings(self) -> None:
-        self.store.execute(
-            "CREATE TABLE scratch_magnitude_gauges (arrival_min INTEGER, required_cert TEXT)"
-        )
-        self.store.execute(
-            "INSERT INTO scratch_magnitude_gauges VALUES (28800, ' traction'), (600, 'medical')"
-        )
-        exposition = metrics_text(self.store)
-        self.assert_gauges(
-            exposition,
-            {
-                "service_minute_out_of_range": 1,
-                "padded_required_cert": 1,
-                "blank_required_cert": 0,
-            },
-        )
-
-    def test_reading_family_gauges_move_with_their_findings(self) -> None:
-        self.store.execute(
-            "CREATE TABLE scratch_reading_gauges (gust_kmh INTEGER, mitigation TEXT)"
-        )
-        self.store.execute(
-            "INSERT INTO scratch_reading_gauges VALUES (3500, ' step_up'), (120, 'none')"
-        )
-        exposition = metrics_text(self.store)
-        self.assert_gauges(
-            exposition,
-            {
-                "wind_out_of_range": 1,
-                "padded_mitigation": 1,
-                "blank_mitigation": 0,
-            },
-        )
-
-    def test_gauge_family_gauges_move_with_their_findings(self) -> None:
-        self.store.execute("CREATE TABLE scratch_gauge_gauges (entries INTEGER, phenomenon TEXT)")
-        self.store.execute(
-            "INSERT INTO scratch_gauge_gauges VALUES (1000001, ' fog'), (900, 'rain')"
-        )
-        exposition = metrics_text(self.store)
-        self.assert_gauges(
-            exposition,
-            {
-                "tally_out_of_range": 1,
-                "padded_phenomenon": 1,
-                "blank_phenomenon": 0,
-            },
-        )
+    def test_leaf_family_gauges_move_with_their_findings(self) -> None:
+        for leaf, ddl, rows, expected in self.LEAF_GAUGE_SCENARIOS:
+            with self.subTest(leaf=leaf):
+                self.tearDown()
+                self.setUp()
+                self.store.execute(ddl)
+                self.store.execute(rows)
+                self.assert_gauges(metrics_text(self.store), expected)
 
 
 if __name__ == "__main__":
