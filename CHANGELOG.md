@@ -6,6 +6,29 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.93.0] - 2023-12-27
+
+### Added
+- Ten gauge coherence families in a new leaf module: gateline
+  tallies, brake and uplift forces, feeder current, retail
+  area, delay minutes, tunnel measurements, refund tier
+  hours and fare bucket ranks past the span each column
+  declares, and blank/padded phenomenon spellings, judged
+  whole where no neighbour family claims the negative side.
+  Rejected gateline tickets join the negative-tally family.
+- Diagnostics coherence summary total issue count and worst
+  family's severity beside its name.
+- Gauge scratch, contract, catalogue-depth, CLI dispatch and
+  metrics-gauge suites, plus total-issues and worst-severity
+  suites.
+
+### Changed
+- Leaf metrics-gauge scenarios and leaf CLI dispatch
+  scenarios stated as tables judged row by row; shared
+  single-ceiling and span-tuple contract assertions across
+  the reading and gauge suites.
+
+
 ## [0.92.0] - 2023-12-27
 
 ### Added
