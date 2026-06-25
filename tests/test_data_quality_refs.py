@@ -50,6 +50,27 @@ def assert_ceilings_positive(case: RailoraTestCase, tables: tuple[dict[str, int]
                 case.assertGreater(ceiling, 0)
 
 
+def assert_single_ceilings_positive(case: RailoraTestCase, ceilings: tuple[int, ...]) -> None:
+    """Every single declared ceiling states a positive bound."""
+    for ceiling in ceilings:
+        with case.subTest(ceiling=ceiling):
+            case.assertGreater(ceiling, 0)
+
+
+def assert_span_tuples_ordered(
+    case: RailoraTestCase,
+    spans: tuple[tuple[int, int], ...],
+    *,
+    nonnegative: bool = False,
+) -> None:
+    """Every declared span tuple states an ordered floor and ceiling."""
+    for floor, ceiling in spans:
+        with case.subTest(span=(floor, ceiling)):
+            if nonnegative:
+                case.assertLessEqual(0, floor)
+            case.assertLess(floor, ceiling)
+
+
 def assert_only_error_family(case: RailoraTestCase, families: object, error_family: str) -> None:
     """One named family is the tuple's only error; the rest warn."""
     severities = {name: severity for name, severity, _runner in families}  # type: ignore[union-attr]

@@ -13,6 +13,7 @@ from typing import ClassVar
 from railora import data_quality
 from railora.data_quality_bounds import BOUNDS_FAMILIES
 from railora.data_quality_extents import EXTENTS_FAMILIES
+from railora.data_quality_gauges import GAUGE_FAMILIES
 from railora.data_quality_limits import LIMITS_FAMILIES
 from railora.data_quality_magnitudes import MAGNITUDE_FAMILIES
 from railora.data_quality_ranges import RANGES_FAMILIES
@@ -224,6 +225,16 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "carbon_out_of_range": "warning",
         "blank_mitigation": "warning",
         "padded_mitigation": "error",
+        "tally_out_of_range": "warning",
+        "force_out_of_range": "warning",
+        "current_out_of_range": "warning",
+        "area_out_of_range": "warning",
+        "delay_out_of_range": "warning",
+        "measured_value_out_of_range": "warning",
+        "min_hours_out_of_range": "warning",
+        "rank_out_of_range": "warning",
+        "blank_phenomenon": "warning",
+        "padded_phenomenon": "error",
         "foreign_key": "error",
     }
 
@@ -385,11 +396,28 @@ class MagnitudesCatalogueDepthTests(CatalogueDepthCase):
 class ReadingsCatalogueDepthTests(CatalogueDepthCase):
     __test__ = True
     families = READING_FAMILIES
-    following = "foreign_key"
+    following = "tally_out_of_range"
     partial: ClassVar[set[str]] = {"padded_mitigation"}
     described: ClassVar[dict[str, str]] = {
         "temperature_out_of_range": "-600 to 600",
         "precipitation_out_of_range": "20000",
         "water_level_out_of_range": "50000",
         "padded_mitigation": "whitespace",
+    }
+
+
+class GaugesCatalogueDepthTests(CatalogueDepthCase):
+    __test__ = True
+    families = GAUGE_FAMILIES
+    following = "foreign_key"
+    partial: ClassVar[set[str]] = {"padded_phenomenon"}
+    described: ClassVar[dict[str, str]] = {
+        "tally_out_of_range": "1000000",
+        "current_out_of_range": "20000",
+        "area_out_of_range": "1 to 100000",
+        "delay_out_of_range": "10000",
+        "measured_value_out_of_range": "100000000",
+        "min_hours_out_of_range": "8760",
+        "rank_out_of_range": "20",
+        "padded_phenomenon": "whitespace",
     }

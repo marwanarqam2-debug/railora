@@ -143,6 +143,16 @@ FAMILY_DESCRIPTIONS = {
     "carbon_out_of_range": "carbon wear or grams past the ceiling each column declares",
     "blank_mitigation": "mitigation columns blank but present, outside its vocabulary",
     "padded_mitigation": "mitigation spellings padded with whitespace no board matches",
+    "tally_out_of_range": "gateline tallies past the declared 1000000 ceiling",
+    "force_out_of_range": "brake or uplift forces past the ceiling each column declares",
+    "current_out_of_range": "feeder currents past the declared 20000 amp ceiling",
+    "area_out_of_range": "retail areas outside the declared 1 to 100000 square metres",
+    "delay_out_of_range": "delay minutes past the widest declared 10000 ceiling",
+    "measured_value_out_of_range": "tunnel measurements outside the declared 0 to 100000000 span",
+    "min_hours_out_of_range": "refund tier hours outside the declared 0 to 8760 span",
+    "rank_out_of_range": "fare bucket ranks past the declared 20 ceiling",
+    "blank_phenomenon": "phenomenon columns blank but present, outside its vocabulary",
+    "padded_phenomenon": "phenomenon spellings padded with whitespace no board matches",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

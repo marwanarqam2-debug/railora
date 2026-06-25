@@ -19,6 +19,7 @@ from railora import data_quality_core as core
 from railora import data_quality_declared as declared
 from railora import data_quality_extents as extents
 from railora import data_quality_forms as forms
+from railora import data_quality_gauges as gauges
 from railora import data_quality_limits as limits
 from railora import data_quality_links as links
 from railora import data_quality_magnitudes as magnitudes
@@ -456,4 +457,5 @@ SHAPE_FAMILIES = (
     *extents.EXTENTS_FAMILIES,
     *magnitudes.MAGNITUDE_FAMILIES,
     *readings.READING_FAMILIES,
+    *gauges.GAUGE_FAMILIES,
 )

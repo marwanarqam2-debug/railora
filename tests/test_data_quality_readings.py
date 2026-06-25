@@ -258,9 +258,7 @@ class ReadingContractTests(RailoraTestCase):
         )
 
     def test_signed_spans_are_ordered(self) -> None:
-        for floor, ceiling in (readings.TEMPERATURE_SPAN, readings.ADHESION_SPAN):
-            with self.subTest(span=(floor, ceiling)):
-                self.assertLess(floor, ceiling)
+        refs.assert_span_tuples_ordered(self, (readings.TEMPERATURE_SPAN, readings.ADHESION_SPAN))
 
     def test_reading_severities_are_stated_per_family(self) -> None:
         refs.assert_only_error_family(self, readings.READING_FAMILIES, "padded_mitigation")

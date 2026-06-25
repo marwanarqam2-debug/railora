@@ -96,6 +96,7 @@ class LayeringTests(unittest.TestCase):
             "data_quality_declared",
             "data_quality_extents",
             "data_quality_forms",
+            "data_quality_gauges",
             "data_quality_limits",
             "data_quality_links",
             "data_quality_magnitudes",

@@ -62,6 +62,23 @@ class DispatchCase(ServiceTestCase):
         self.assertEqual((status, payload["partial"]), (1, True))
         self.assertEqual([f["column"] for f in found], [column])
 
+    def dispatch_scenarios(self, scenarios: tuple[tuple[str, str, str, str | None], ...]) -> None:
+        """Leaf dispatch scenarios stated as a table, judged one by one.
+
+        Each row is a scratch register, its corrupt rows, the
+        family narrowed to, and the finding column for an
+        error family (none for a warning). A fresh register
+        per row keeps the partial verdict the row's own.
+        """
+        for ddl, rows, check, column in scenarios:
+            with self.subTest(check=check):
+                self.tearDown()
+                self.setUp()
+                if column is None:
+                    self.warns_clean(ddl, rows, check)
+                else:
+                    self.answers_partial(ddl, rows, check, column)
+
     def diagnostics_summary(self, ddl: str, rows: str) -> tuple[int, dict[str, object]]:
         self.store.execute(ddl)
         self.store.execute(rows)
@@ -268,41 +285,41 @@ class DeclaredFamilyDispatchTests(DispatchCase):
 class BoundsFamilyDispatchTests(DispatchCase):
     """Bounds families through the parser: partial follows severity."""
 
-    def test_clock_minute_cli_warns_clean(self) -> None:
-        self.warns_clean(
+    SCENARIOS = (
+        (
             "CREATE TABLE cli_clock (occurred_min INTEGER)",
             "INSERT INTO cli_clock VALUES (1500)",
             "clock_minute_out_of_range",
-        )
-
-    def test_signal_aspects_cli_warns_clean(self) -> None:
-        self.warns_clean(
+            None,
+        ),
+        (
             "CREATE TABLE cli_signals (aspects INTEGER)",
             "INSERT INTO cli_signals VALUES (9)",
             "signal_aspects_out_of_range",
-        )
-
-    def test_padded_actor_cli_warns_clean(self) -> None:
-        self.warns_clean(
+            None,
+        ),
+        (
             "CREATE TABLE cli_actors (approved_by TEXT)",
             "INSERT INTO cli_actors VALUES (' marwan')",
             "padded_actor",
-        )
-
-    def test_padded_area_cli_answers_partial(self) -> None:
-        self.answers_partial(
+            None,
+        ),
+        (
             "CREATE TABLE cli_areas (area TEXT)",
             "INSERT INTO cli_areas VALUES (' platform')",
             "padded_area",
             "area",
-        )
-
-    def test_blank_verdict_cli_warns_clean(self) -> None:
-        self.warns_clean(
+        ),
+        (
             "CREATE TABLE cli_verdicts (verdict TEXT)",
             "INSERT INTO cli_verdicts VALUES ('')",
             "blank_verdict",
-        )
+            None,
+        ),
+    )
+
+    def test_leaf_families_dispatch_by_severity(self) -> None:
+        self.dispatch_scenarios(self.SCENARIOS)
 
     def test_diagnostics_cli_states_the_dirty_family_share(self) -> None:
         status, summary = self.diagnostics_summary(
@@ -319,41 +336,41 @@ class BoundsFamilyDispatchTests(DispatchCase):
 class LimitsFamilyDispatchTests(DispatchCase):
     """Limits families through the parser: partial follows severity."""
 
-    def test_speed_out_of_range_cli_warns_clean(self) -> None:
-        self.warns_clean(
+    SCENARIOS = (
+        (
             "CREATE TABLE cli_speeds (limit_kmh INTEGER)",
             "INSERT INTO cli_speeds VALUES (450)",
             "speed_out_of_range",
-        )
-
-    def test_voltage_out_of_range_cli_warns_clean(self) -> None:
-        self.warns_clean(
+            None,
+        ),
+        (
             "CREATE TABLE cli_feeders (voltage_v INTEGER)",
             "INSERT INTO cli_feeders VALUES (90000)",
             "voltage_out_of_range",
-        )
-
-    def test_gauge_out_of_range_cli_warns_clean(self) -> None:
-        self.warns_clean(
+            None,
+        ),
+        (
             "CREATE TABLE cli_units (gauge_mm INTEGER)",
             "INSERT INTO cli_units VALUES (14350)",
             "gauge_out_of_range",
-        )
-
-    def test_headway_out_of_range_cli_warns_clean(self) -> None:
-        self.warns_clean(
+            None,
+        ),
+        (
             "CREATE TABLE cli_patterns (headway_min INTEGER)",
             "INSERT INTO cli_patterns VALUES (0)",
             "headway_out_of_range",
-        )
-
-    def test_padded_step_free_route_cli_answers_partial(self) -> None:
-        self.answers_partial(
+            None,
+        ),
+        (
             "CREATE TABLE cli_routes (step_free_route TEXT)",
             "INSERT INTO cli_routes VALUES (' full')",
             "padded_step_free_route",
             "step_free_route",
-        )
+        ),
+    )
+
+    def test_leaf_families_dispatch_by_severity(self) -> None:
+        self.dispatch_scenarios(self.SCENARIOS)
 
     def test_diagnostics_cli_states_the_clean_family_share(self) -> None:
         status, summary = self.diagnostics_summary(
@@ -371,41 +388,41 @@ class LimitsFamilyDispatchTests(DispatchCase):
 class SpansFamilyDispatchTests(DispatchCase):
     """Span families through the parser: partial follows severity."""
 
-    def test_sight_distance_cli_warns_clean(self) -> None:
-        self.warns_clean(
+    SCENARIOS = (
+        (
             "CREATE TABLE cli_sightings (sight_distance_m INTEGER)",
             "INSERT INTO cli_sightings VALUES (50000)",
             "sight_distance_out_of_range",
-        )
-
-    def test_traffic_volume_cli_warns_clean(self) -> None:
-        self.warns_clean(
+            None,
+        ),
+        (
             "CREATE TABLE cli_flows (trains_per_day INTEGER)",
             "INSERT INTO cli_flows VALUES (2001)",
             "traffic_volume_out_of_range",
-        )
-
-    def test_inspection_interval_cli_warns_clean(self) -> None:
-        self.warns_clean(
+            None,
+        ),
+        (
             "CREATE TABLE cli_cycles (inspection_interval_days INTEGER)",
             "INSERT INTO cli_cycles VALUES (0)",
             "inspection_interval_out_of_range",
-        )
-
-    def test_clearance_cli_warns_clean(self) -> None:
-        self.warns_clean(
+            None,
+        ),
+        (
             "CREATE TABLE cli_bridges (clearance_mm INTEGER)",
             "INSERT INTO cli_bridges VALUES (200)",
             "clearance_out_of_range",
-        )
-
-    def test_padded_system_cli_answers_partial(self) -> None:
-        self.answers_partial(
+            None,
+        ),
+        (
             "CREATE TABLE cli_fitments (system TEXT)",
             "INSERT INTO cli_fitments VALUES (' aws')",
             "padded_system",
             "system",
-        )
+        ),
+    )
+
+    def test_leaf_families_dispatch_by_severity(self) -> None:
+        self.dispatch_scenarios(self.SCENARIOS)
 
     def test_diagnostics_cli_states_the_worst_family_share(self) -> None:
         status, summary = self.diagnostics_summary(
@@ -418,48 +435,47 @@ class SpansFamilyDispatchTests(DispatchCase):
 class RangesFamilyDispatchTests(DispatchCase):
     """Range families through the parser: partial follows severity."""
 
-    def test_chainage_cli_warns_clean(self) -> None:
-        self.warns_clean(
+    SCENARIOS = (
+        (
             "CREATE TABLE cli_chainages (chainage_m INTEGER)",
             "INSERT INTO cli_chainages VALUES (5000000)",
             "chainage_out_of_range",
-        )
-
-    def test_seat_count_cli_warns_clean(self) -> None:
-        self.warns_clean(
+            None,
+        ),
+        (
             "CREATE TABLE cli_consists (planned_seats INTEGER)",
             "INSERT INTO cli_consists VALUES (50000)",
             "seat_count_out_of_range",
-        )
-
-    def test_axle_load_cli_warns_clean(self) -> None:
-        self.warns_clean(
+            None,
+        ),
+        (
             "CREATE TABLE cli_routes (max_axle_tenths_t INTEGER)",
             "INSERT INTO cli_routes VALUES (5)",
             "axle_load_out_of_range",
-        )
-
-    def test_buffer_cli_warns_clean(self) -> None:
-        self.warns_clean(
+            None,
+        ),
+        (
             "CREATE TABLE cli_buffers (buffer_min INTEGER)",
             "INSERT INTO cli_buffers VALUES (600)",
             "buffer_out_of_range",
-        )
-
-    def test_height_cli_warns_clean(self) -> None:
-        self.warns_clean(
+            None,
+        ),
+        (
             "CREATE TABLE cli_heights (vehicle_height_mm INTEGER)",
             "INSERT INTO cli_heights VALUES (390)",
             "height_out_of_range",
-        )
-
-    def test_padded_condition_grade_cli_answers_partial(self) -> None:
-        self.answers_partial(
+            None,
+        ),
+        (
             "CREATE TABLE cli_conditions (condition_grade TEXT)",
             "INSERT INTO cli_conditions VALUES (' poor')",
             "padded_condition_grade",
             "condition_grade",
-        )
+        ),
+    )
+
+    def test_leaf_families_dispatch_by_severity(self) -> None:
+        self.dispatch_scenarios(self.SCENARIOS)
 
     def test_diagnostics_cli_states_the_worst_severity_shares(self) -> None:
         status, summary = self.diagnostics_summary(
@@ -479,41 +495,41 @@ class RangesFamilyDispatchTests(DispatchCase):
 class ExtentsFamilyDispatchTests(DispatchCase):
     """Extent families through the parser: partial follows severity."""
 
-    def test_width_cli_warns_clean(self) -> None:
-        self.warns_clean(
+    SCENARIOS = (
+        (
             "CREATE TABLE cli_decks (width_mm INTEGER)",
             "INSERT INTO cli_decks VALUES (30)",
             "width_out_of_range",
-        )
-
-    def test_distance_cli_warns_clean(self) -> None:
-        self.warns_clean(
+            None,
+        ),
+        (
             "CREATE TABLE cli_legs (distance_m INTEGER)",
             "INSERT INTO cli_legs VALUES (20000000)",
             "distance_out_of_range",
-        )
-
-    def test_duty_limit_cli_warns_clean(self) -> None:
-        self.warns_clean(
+            None,
+        ),
+        (
             "CREATE TABLE cli_rules (weekly_cap_min INTEGER)",
             "INSERT INTO cli_rules VALUES (50400)",
             "duty_limit_out_of_range",
-        )
-
-    def test_day_window_cli_warns_clean(self) -> None:
-        self.warns_clean(
+            None,
+        ),
+        (
             "CREATE TABLE cli_agreements (notice_days INTEGER)",
             "INSERT INTO cli_agreements VALUES (731)",
             "day_window_out_of_range",
-        )
-
-    def test_padded_side_cli_answers_partial(self) -> None:
-        self.answers_partial(
+            None,
+        ),
+        (
             "CREATE TABLE cli_lineside (side TEXT)",
             "INSERT INTO cli_lineside VALUES (' up')",
             "padded_side",
             "side",
-        )
+        ),
+    )
+
+    def test_leaf_families_dispatch_by_severity(self) -> None:
+        self.dispatch_scenarios(self.SCENARIOS)
 
     def test_diagnostics_cli_states_the_severity_family_shares(self) -> None:
         status, summary = self.diagnostics_summary(
@@ -529,41 +545,41 @@ class ExtentsFamilyDispatchTests(DispatchCase):
 class MagnitudesFamilyDispatchTests(DispatchCase):
     """Magnitude families through the parser: partial follows severity."""
 
-    def test_service_minute_cli_warns_clean(self) -> None:
-        self.warns_clean(
+    SCENARIOS = (
+        (
             "CREATE TABLE cli_stops (arrival_min INTEGER)",
             "INSERT INTO cli_stops VALUES (28800)",
             "service_minute_out_of_range",
-        )
-
-    def test_power_cli_warns_clean(self) -> None:
-        self.warns_clean(
+            None,
+        ),
+        (
             "CREATE TABLE cli_feeders (capacity_kw INTEGER)",
             "INSERT INTO cli_feeders VALUES (0)",
             "power_out_of_range",
-        )
-
-    def test_weight_cli_warns_clean(self) -> None:
-        self.warns_clean(
+            None,
+        ),
+        (
             "CREATE TABLE cli_wagons (tare_kg INTEGER)",
             "INSERT INTO cli_wagons VALUES (200001)",
             "weight_out_of_range",
-        )
-
-    def test_declared_bp_cli_warns_clean(self) -> None:
-        self.warns_clean(
+            None,
+        ),
+        (
             "CREATE TABLE cli_shares (share_bp INTEGER)",
             "INSERT INTO cli_shares VALUES (0)",
             "declared_bp_out_of_range",
-        )
-
-    def test_padded_required_cert_cli_answers_partial(self) -> None:
-        self.answers_partial(
+            None,
+        ),
+        (
             "CREATE TABLE cli_duties (required_cert TEXT)",
             "INSERT INTO cli_duties VALUES (' traction')",
             "padded_required_cert",
             "required_cert",
-        )
+        ),
+    )
+
+    def test_leaf_families_dispatch_by_severity(self) -> None:
+        self.dispatch_scenarios(self.SCENARIOS)
 
     def test_diagnostics_cli_states_the_catalogue_shares(self) -> None:
         status, summary = self.diagnostics_summary(
@@ -579,41 +595,41 @@ class MagnitudesFamilyDispatchTests(DispatchCase):
 class ReadingsFamilyDispatchTests(DispatchCase):
     """Reading families through the parser: partial follows severity."""
 
-    def test_wind_cli_warns_clean(self) -> None:
-        self.warns_clean(
+    SCENARIOS = (
+        (
             "CREATE TABLE cli_weather (gust_kmh INTEGER)",
             "INSERT INTO cli_weather VALUES (3500)",
             "wind_out_of_range",
-        )
-
-    def test_temperature_cli_warns_clean(self) -> None:
-        self.warns_clean(
+            None,
+        ),
+        (
             "CREATE TABLE cli_temps (temp_tenths_c INTEGER)",
             "INSERT INTO cli_temps VALUES (-601)",
             "temperature_out_of_range",
-        )
-
-    def test_adhesion_cli_warns_clean(self) -> None:
-        self.warns_clean(
+            None,
+        ),
+        (
             "CREATE TABLE cli_leaf (adhesion_risk INTEGER)",
             "INSERT INTO cli_leaf VALUES (900)",
             "adhesion_out_of_range",
-        )
-
-    def test_carbon_cli_warns_clean(self) -> None:
-        self.warns_clean(
+            None,
+        ),
+        (
             "CREATE TABLE cli_strips (carbon_tenths_mm INTEGER)",
             "INSERT INTO cli_strips VALUES (1001)",
             "carbon_out_of_range",
-        )
-
-    def test_padded_mitigation_cli_answers_partial(self) -> None:
-        self.answers_partial(
+            None,
+        ),
+        (
             "CREATE TABLE cli_shortfalls (mitigation TEXT)",
             "INSERT INTO cli_shortfalls VALUES (' step_up')",
             "padded_mitigation",
             "mitigation",
-        )
+        ),
+    )
+
+    def test_leaf_families_dispatch_by_severity(self) -> None:
+        self.dispatch_scenarios(self.SCENARIOS)
 
     def test_diagnostics_cli_states_the_total_shares(self) -> None:
         status, summary = self.diagnostics_summary(
@@ -623,6 +639,55 @@ class ReadingsFamilyDispatchTests(DispatchCase):
         self.assertEqual(status, 1)
         self.assertEqual(summary["worst_error_family_total_share_percent"], 50.0)
         self.assertEqual(summary["worst_warning_family_total_share_percent"], 50.0)
+
+
+class GaugesFamilyDispatchTests(DispatchCase):
+    """Gauge families through the parser: partial follows severity."""
+
+    SCENARIOS = (
+        (
+            "CREATE TABLE cli_gates (entries INTEGER)",
+            "INSERT INTO cli_gates VALUES (1000001)",
+            "tally_out_of_range",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_late (delay_min INTEGER)",
+            "INSERT INTO cli_late VALUES (10001)",
+            "delay_out_of_range",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_buckets (rank INTEGER)",
+            "INSERT INTO cli_buckets VALUES (21)",
+            "rank_out_of_range",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_tunnel_tests (measured_value INTEGER)",
+            "INSERT INTO cli_tunnel_tests VALUES (100000001)",
+            "measured_value_out_of_range",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_weather_plans (trigger_phenomenon TEXT)",
+            "INSERT INTO cli_weather_plans VALUES (' fog')",
+            "padded_phenomenon",
+            "trigger_phenomenon",
+        ),
+    )
+
+    def test_leaf_families_dispatch_by_severity(self) -> None:
+        self.dispatch_scenarios(self.SCENARIOS)
+
+    def test_diagnostics_cli_states_total_and_worst_severity(self) -> None:
+        status, summary = self.diagnostics_summary(
+            "CREATE TABLE cli_totals (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO cli_totals VALUES (' TKT-1', ' ')",
+        )
+        self.assertEqual(status, 1)
+        self.assertEqual(summary["total_issues"], 2)
+        self.assertIn(summary["worst_family_severity"], ("error", "warning"))
 
 
 if __name__ == "__main__":

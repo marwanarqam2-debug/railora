@@ -413,3 +413,33 @@ class WorstSeverityTotalShareTests(SummaryCase):
         warned = self.summary()
         self.assertEqual(warned["worst_warning_family_total_share_percent"], 100.0)
         self.assertEqual(warned["worst_error_family_total_share_percent"], 0.0)
+
+
+class TotalIssuesWorstSeverityTests(SummaryCase):
+    """The issue total and worst severity beside the worst name."""
+
+    def test_clean_bundle_states_zero_total_and_no_severity(self) -> None:
+        clean = self.summary()
+        self.assertEqual(clean["total_issues"], 0)
+        self.assertIsNone(clean["worst_family_severity"])
+
+    def test_mixed_bundle_totals_issues_and_names_error_severity(self) -> None:
+        self.store.execute("CREATE TABLE scratch_totals (ticket_reference TEXT, note TEXT)")
+        self.store.execute(
+            "INSERT INTO scratch_totals VALUES (' TKT-1', ' '), (' TKT-2', ' '), ('TKT-3', ' ')"
+        )
+        mixed = self.summary()
+        self.assertEqual(mixed["total_issues"], 5)
+        self.assertEqual(
+            int(mixed["total_issues"]),  # type: ignore[arg-type]
+            int(mixed["error_issues"]) + int(mixed["warning_issues"]),  # type: ignore[arg-type]
+        )
+        self.assertEqual(mixed["worst_family"], "blank_annotation")
+        self.assertEqual(mixed["worst_family_severity"], "warning")
+
+    def test_error_dominant_bundle_names_error_severity(self) -> None:
+        self.corrupt()
+        self.store.execute("UPDATE services SET status = ' published' WHERE code = 'IC1'")
+        concentrated = self.summary()
+        self.assertEqual(concentrated["total_issues"], 1)
+        self.assertEqual(concentrated["worst_family_severity"], "error")
