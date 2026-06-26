@@ -85,6 +85,7 @@ TALLY_COLUMNS = (
     "spaces",
     "headcount",
     "participants",
+    "evacuated",
     "qty",
     "passengers_affected",
     "expected_tickets",

@@ -235,6 +235,9 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "rank_out_of_range": "warning",
         "blank_phenomenon": "warning",
         "padded_phenomenon": "error",
+        "capacity_out_of_range": "warning",
+        "crowd_out_of_range": "warning",
+        "expected_tickets_out_of_range": "warning",
         "foreign_key": "error",
     }
 
@@ -409,7 +412,7 @@ class ReadingsCatalogueDepthTests(CatalogueDepthCase):
 class GaugesCatalogueDepthTests(CatalogueDepthCase):
     __test__ = True
     families = GAUGE_FAMILIES
-    following = "foreign_key"
+    following = "capacity_out_of_range"
     partial: ClassVar[set[str]] = {"padded_phenomenon"}
     described: ClassVar[dict[str, str]] = {
         "tally_out_of_range": "1000000",

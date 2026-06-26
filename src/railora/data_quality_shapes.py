@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from railora import data_quality_bounds as bounds
 from railora import data_quality_core as core
+from railora import data_quality_counts as counts
 from railora import data_quality_declared as declared
 from railora import data_quality_extents as extents
 from railora import data_quality_forms as forms
@@ -458,4 +459,5 @@ SHAPE_FAMILIES = (
     *magnitudes.MAGNITUDE_FAMILIES,
     *readings.READING_FAMILIES,
     *gauges.GAUGE_FAMILIES,
+    *counts.COUNT_FAMILIES,
 )
