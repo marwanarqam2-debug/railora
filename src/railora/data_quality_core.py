@@ -202,6 +202,28 @@ def _past_named_ceilings(ceilings: dict[str, int]) -> Callable[[str], str]:
     return predicate
 
 
+def _zero_or_past_named_ceilings(
+    ceilings: dict[str, int], zero_columns: tuple[str, ...]
+) -> Callable[[str], str]:
+    """Zero where named, or past the ceiling each column declares.
+
+    A fare-evasion survey checks at least one ticket and
+    an enhancement adds at least one path, while the
+    invalid count and extra minutes beside them may
+    honestly be zero; each family states its ceilings
+    and which spellings forbid zero, and this states
+    the comparison once. Null stays unjudged, as
+    absence is a stated scope.
+    """
+    forbidden_zero = frozenset(zero_columns)
+
+    def predicate(column: str) -> str:
+        past = f'"{column}" > {ceilings[column]}'
+        return f'"{column}" = 0 OR {past}' if column in forbidden_zero else past
+
+    return predicate
+
+
 def _outside_named_spans(spans: dict[str, tuple[int, int]]) -> Callable[[str], str]:
     """Outside the span each named column declares, stated once.
 

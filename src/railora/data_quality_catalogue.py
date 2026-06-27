@@ -156,6 +156,8 @@ FAMILY_DESCRIPTIONS = {
     "capacity_out_of_range": "capacities past the declared 1000000 crowd ceiling",
     "crowd_out_of_range": "drill or disruption crowds past the ceiling each declares",
     "expected_tickets_out_of_range": "forecast tickets past the declared 10000000 ceiling",
+    "survey_count_out_of_range": "evasion survey counts past the declared 1000000 ceiling",
+    "metre_out_of_range": "lengths or positions past the declared 500000 metre ceiling",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

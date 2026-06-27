@@ -107,6 +107,73 @@ def expected_tickets_checks(store: Store, schema: core.Schema) -> list[values.Re
     )
 
 
+# Fare-evasion survey counts, by the ceiling each
+# column declares: tickets checked 1..1000000, tickets
+# found invalid 0..1000000. The negative side stays
+# with negative_measure, whose ``_count`` suffix claims
+# each spelling; what remains is a survey that checked
+# nobody and counts past every declared sample.
+SURVEY_CEILINGS = {
+    "checked_count": 1000000,
+    "invalid_count": 1000000,
+}
+
+_is_survey_count = core._named(*SURVEY_CEILINGS)
+
+
+def survey_count_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Survey counts of zero checked, or past the ceiling.
+
+    A fare-evasion survey's checked count is CHECKed
+    1..1000000 and its invalid count 0..1000000, the
+    sample leakage boards estimate evasion from. A
+    stored count past its ceiling is a year of checks
+    written as one survey, yet a leakage board reading
+    the figure prosecutes a rate no sample supports
+    while the register counts the survey taken; a zero
+    checked count estimates from nobody. Warning beside
+    the measure: the survey stays addressable, only its
+    stated sample cannot be estimated from.
+    """
+    return _family(
+        store,
+        schema,
+        _is_survey_count,
+        core._zero_or_past_named_ceilings(SURVEY_CEILINGS, ("checked_count",)),
+    )
+
+
+# Metre lengths and positions, by the widest ceiling
+# each spelling declares: a section length to 500000,
+# a lineside position the same, narrower registers
+# stating less. The negative side stays with
+# negative_measure, whose ``_m`` suffix claims each
+# spelling; this family judges the top a chainage
+# board plots.
+METRE_CEILINGS = {
+    "length_m": 500000,
+    "position_m": 500000,
+}
+
+_is_metre_count = core._named(*METRE_CEILINGS)
+
+
+def metre_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Lengths and positions past the widest ceiling declared.
+
+    A section's length is CHECKed to 500000 metres at
+    its widest and a signal's position the same, the
+    extents route boards plot a line against. A stored
+    length past the widest ceiling is millimetres in a
+    metre column, yet a route board reading the figure
+    paths trains over a section longer than the network
+    while the register counts it surveyed. Warning
+    beside the measure: the asset stays addressable,
+    only its stated extent cannot be plotted.
+    """
+    return _family(store, schema, _is_metre_count, core._past_named_ceilings(METRE_CEILINGS))
+
+
 # (family name, severity, runner) for the count
 # families, in catalogue order, extended into
 # SHAPE_FAMILIES by railora.data_quality_shapes beside
@@ -115,4 +182,6 @@ COUNT_FAMILIES = (
     ("capacity_out_of_range", "warning", capacity_checks),
     ("crowd_out_of_range", "warning", crowd_checks),
     ("expected_tickets_out_of_range", "warning", expected_tickets_checks),
+    ("survey_count_out_of_range", "warning", survey_count_checks),
+    ("metre_out_of_range", "warning", metre_checks),
 )
