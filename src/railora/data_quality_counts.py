@@ -174,6 +174,97 @@ def metre_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     return _family(store, schema, _is_metre_count, core._past_named_ceilings(METRE_CEILINGS))
 
 
+# Pass freeze days: a season-pass freeze is CHECKed
+# 1..90 days. No suffix family claims the bare
+# spelling -- ``_days`` judges longer names only -- so
+# the whole declared span is judged here, negative
+# side included.
+FREEZE_DAYS_SPAN = (1, 90)
+
+_is_freeze_days = core._named("days")
+
+
+def freeze_days_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Pass freeze lengths outside the declared span.
+
+    A season-pass freeze's days are CHECKed 1..90, the
+    window pass boards extend a validity by. A stored
+    freeze past the ceiling is a year written as one
+    freeze, yet a pass board reading the figure extends
+    a ticket past its own expiry while the register
+    counts the freeze granted; a zero freeze extends
+    nothing it claims to extend. Warning beside the
+    advance days: the freeze stays addressable, only
+    its stated length cannot be extended by.
+    """
+    return _family(store, schema, _is_freeze_days, core._outside_span(*FREEZE_DAYS_SPAN))
+
+
+# Expected consumption: an energy rate's expected
+# milli-units per service-kilometre, CHECKed
+# 1..1000000. No suffix family claims the spelling --
+# it ends in neither ``_milli`` nor a measure suffix --
+# so the whole declared span is judged here.
+CONSUMPTION_SPAN = (1, 1000000)
+
+_is_consumption = core._named("expected_milli_per_km")
+
+
+def consumption_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Expected consumption outside the declared span.
+
+    An energy rate's expected consumption is CHECKed
+    1..1000000 milli-units per service-kilometre, the
+    rate consumption boards cost a service against. A
+    stored rate past the ceiling is whole units in a
+    milli column, yet a costing board reading the
+    figure prices one trip as a fleet's year while the
+    register counts the rate stated; a zero rate costs
+    traction at nothing. Warning beside the carbon:
+    the rate stays addressable, only its stated
+    consumption cannot be costed against.
+    """
+    return _family(store, schema, _is_consumption, core._outside_span(*CONSUMPTION_SPAN))
+
+
+# Path and leg allowances, by the ceiling each column
+# declares: added paths per hour 1..120 in an
+# enhancement proposal, extra minutes per leg 0..120
+# in a weather plan. The negative side stays with
+# negative_quantity, whose ``_per_hour`` and
+# ``_per_leg`` suffixes claim each spelling.
+ALLOWANCE_CEILINGS = {
+    "added_paths_per_hour": 120,
+    "extra_minutes_per_leg": 120,
+}
+
+_is_allowance = core._named(*ALLOWANCE_CEILINGS)
+
+
+def allowance_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Allowances of zero added paths, or past the ceiling.
+
+    An enhancement proposal's added paths are CHECKed
+    1..120 per hour and a weather plan's extra minutes
+    0..120 per leg, the allowances capacity and
+    timetable boards appraise against. A stored
+    allowance past its ceiling is a day written as one
+    hour, yet a capacity board reading the figure
+    appraises paths no section can carry while the
+    register counts the proposal stated; zero added
+    paths appraises an enhancement that adds nothing.
+    Warning beside the quantity: the proposal stays
+    addressable, only its stated allowance cannot be
+    appraised against.
+    """
+    return _family(
+        store,
+        schema,
+        _is_allowance,
+        core._zero_or_past_named_ceilings(ALLOWANCE_CEILINGS, ("added_paths_per_hour",)),
+    )
+
+
 # (family name, severity, runner) for the count
 # families, in catalogue order, extended into
 # SHAPE_FAMILIES by railora.data_quality_shapes beside
@@ -184,4 +275,7 @@ COUNT_FAMILIES = (
     ("expected_tickets_out_of_range", "warning", expected_tickets_checks),
     ("survey_count_out_of_range", "warning", survey_count_checks),
     ("metre_out_of_range", "warning", metre_checks),
+    ("freeze_days_out_of_range", "warning", freeze_days_checks),
+    ("consumption_out_of_range", "warning", consumption_checks),
+    ("allowance_out_of_range", "warning", allowance_checks),
 )

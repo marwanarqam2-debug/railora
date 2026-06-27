@@ -240,6 +240,9 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "expected_tickets_out_of_range": "warning",
         "survey_count_out_of_range": "warning",
         "metre_out_of_range": "warning",
+        "freeze_days_out_of_range": "warning",
+        "consumption_out_of_range": "warning",
+        "allowance_out_of_range": "warning",
         "foreign_key": "error",
     }
 
