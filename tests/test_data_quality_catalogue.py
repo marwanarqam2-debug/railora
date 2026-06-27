@@ -243,6 +243,8 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "freeze_days_out_of_range": "warning",
         "consumption_out_of_range": "warning",
         "allowance_out_of_range": "warning",
+        "blank_scenario": "warning",
+        "padded_scenario": "error",
         "foreign_key": "error",
     }
 

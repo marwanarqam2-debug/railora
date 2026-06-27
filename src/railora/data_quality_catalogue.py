@@ -161,6 +161,8 @@ FAMILY_DESCRIPTIONS = {
     "freeze_days_out_of_range": "pass freeze lengths outside the declared 1 to 90 days",
     "consumption_out_of_range": "expected consumption outside the declared 1 to 1000000 span",
     "allowance_out_of_range": "path or leg allowances past the declared 120 ceiling",
+    "blank_scenario": "scenario columns blank but present, outside its vocabulary",
+    "padded_scenario": "scenario spellings padded with whitespace no board matches",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

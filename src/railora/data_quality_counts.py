@@ -265,6 +265,42 @@ def allowance_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     )
 
 
+_is_scenario = core._named("scenario")
+
+
+def blank_scenario_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Scenario columns filled in with blank text.
+
+    A weather drill states its scenario -- leaf fall,
+    winter, heat, flood, fog, wind -- from a CHECK
+    vocabulary with no blank member, and preparedness
+    boards group exercises by exactly that word. A
+    blank scenario claims a drill was exercised and
+    records none of what was rehearsed, so the playbook
+    reads as proved while no flood, frost or leaf fall
+    was ever named. Warning beside the blank
+    phenomenon: the drill is readable, only its stated
+    rehearsal is missing.
+    """
+    return _family(store, schema, _is_scenario, core._blank_text)
+
+
+def padded_scenario_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Scenario spellings padded with whitespace.
+
+    A ``' fog'`` drill passes presence, yet no board
+    filtering on ``fog`` will ever list it, and the
+    playbook is replanned as if fog were unrehearsed
+    while the register counts the scenario stated. The
+    vocabulary is CHECKed exact, so a padded spelling
+    arrived after the checks were dropped. Error beside
+    the padded phenomenon: scenario-based reports lose
+    the drill while totals keep counting it exercised,
+    the grouping lie at preparedness scale.
+    """
+    return _family(store, schema, _is_scenario, core._padded_text)
+
+
 # (family name, severity, runner) for the count
 # families, in catalogue order, extended into
 # SHAPE_FAMILIES by railora.data_quality_shapes beside
@@ -278,4 +314,6 @@ COUNT_FAMILIES = (
     ("freeze_days_out_of_range", "warning", freeze_days_checks),
     ("consumption_out_of_range", "warning", consumption_checks),
     ("allowance_out_of_range", "warning", allowance_checks),
+    ("blank_scenario", "warning", blank_scenario_checks),
+    ("padded_scenario", "error", padded_scenario_checks),
 )
