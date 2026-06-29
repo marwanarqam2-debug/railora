@@ -107,3 +107,57 @@ class ExpectedTicketsCountTests(ScratchCase):
             "expected_tickets_out_of_range",
             "negative_tally",
         )
+
+
+class SurveyCountTests(ScratchCase):
+    def test_survey_counts_zero_or_past_the_ceiling_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_surveys_big (checked_count INTEGER, invalid_count INTEGER)",
+            "INSERT INTO scratch_surveys_big VALUES (0, 40), (900, 1000001), (1000000, 0)",
+            "survey_count_out_of_range",
+            {"checked_count": 1, "invalid_count": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_survey_counts_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_surveys_stated (checked_count INTEGER, invalid_count INTEGER)",
+            "INSERT INTO scratch_surveys_stated VALUES (1, 0), (1000000, 1000000), (NULL, NULL)",
+            "survey_count_out_of_range",
+        )
+
+    def test_negative_checked_count_stays_with_measure(self) -> None:
+        self.left_to(
+            "CREATE TABLE scratch_reverse_survey (checked_count INTEGER)",
+            "INSERT INTO scratch_reverse_survey VALUES (-5)",
+            "survey_count_out_of_range",
+            "negative_measure",
+        )
+
+
+class MetreCountTests(ScratchCase):
+    def test_lengths_and_positions_past_the_ceiling_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_sections_long (length_m INTEGER, position_m INTEGER)",
+            "INSERT INTO scratch_sections_long VALUES (500001, 40), (900, 900000), (500000, 0)",
+            "metre_out_of_range",
+            {"length_m": 1, "position_m": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_metres_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_lines_surveyed (length_m INTEGER, position_m INTEGER)",
+            "INSERT INTO scratch_lines_surveyed VALUES (100, 0), (500000, 500000), (NULL, NULL)",
+            "metre_out_of_range",
+        )
+
+    def test_negative_length_stays_with_measure(self) -> None:
+        self.left_to(
+            "CREATE TABLE scratch_reverse_section (length_m INTEGER)",
+            "INSERT INTO scratch_reverse_section VALUES (-5)",
+            "metre_out_of_range",
+            "negative_measure",
+        )
