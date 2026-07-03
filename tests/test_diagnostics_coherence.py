@@ -443,3 +443,40 @@ class TotalIssuesWorstSeverityTests(SummaryCase):
         concentrated = self.summary()
         self.assertEqual(concentrated["total_issues"], 1)
         self.assertEqual(concentrated["worst_family_severity"], "error")
+
+
+class RunnerUpMarginTests(SummaryCase):
+    """The runner-up family and the worst family's margin."""
+
+    def test_clean_bundle_states_no_runner_up(self) -> None:
+        clean = self.summary()
+        self.assertIsNone(clean["second_worst_family"])
+        self.assertEqual(clean["second_worst_family_issues"], 0)
+        self.assertEqual(clean["worst_family_margin_issues"], 0)
+
+    def test_single_dirty_family_margin_is_its_whole_count(self) -> None:
+        self.store.execute("CREATE TABLE scratch_margin_single (note TEXT)")
+        self.store.execute("INSERT INTO scratch_margin_single VALUES (' '), (' ')")
+        single = self.summary()
+        self.assertEqual(single["worst_family"], "blank_annotation")
+        self.assertIsNone(single["second_worst_family"])
+        self.assertEqual(single["worst_family_margin_issues"], 2)
+
+    def test_tied_families_state_zero_margin(self) -> None:
+        self.store.execute("CREATE TABLE scratch_margin_tied (ticket_reference TEXT, note TEXT)")
+        self.store.execute("INSERT INTO scratch_margin_tied VALUES (' TKT-1', ' ')")
+        tied = self.summary()
+        self.assertEqual(tied["second_worst_family_issues"], 1)
+        self.assertEqual(tied["worst_family_margin_issues"], 0)
+        self.assertNotEqual(tied["second_worst_family"], tied["worst_family"])
+
+    def test_dominant_family_margin_over_runner_up(self) -> None:
+        self.store.execute("CREATE TABLE scratch_margin_rout (ticket_reference TEXT, note TEXT)")
+        self.store.execute(
+            "INSERT INTO scratch_margin_rout VALUES (' TKT-1', ' '), ('TKT-2', ' '), ('TKT-3', ' ')"
+        )
+        rout = self.summary()
+        self.assertEqual(rout["worst_family"], "blank_annotation")
+        self.assertEqual(rout["second_worst_family"], "padded_linked_reference")
+        self.assertEqual(rout["second_worst_family_issues"], 1)
+        self.assertEqual(rout["worst_family_margin_issues"], 2)
