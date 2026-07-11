@@ -690,5 +690,54 @@ class GaugesFamilyDispatchTests(DispatchCase):
         self.assertIn(summary["worst_family_severity"], ("error", "warning"))
 
 
+class CountsFamilyDispatchTests(DispatchCase):
+    """Count families through the parser: partial follows severity."""
+
+    SCENARIOS = (
+        (
+            "CREATE TABLE cli_caps (capacity INTEGER)",
+            "INSERT INTO cli_caps VALUES (1000001)",
+            "capacity_out_of_range",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_surveys (checked_count INTEGER)",
+            "INSERT INTO cli_surveys VALUES (0)",
+            "survey_count_out_of_range",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_freezes (days INTEGER)",
+            "INSERT INTO cli_freezes VALUES (91)",
+            "freeze_days_out_of_range",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_rates (expected_milli_per_km INTEGER)",
+            "INSERT INTO cli_rates VALUES (0)",
+            "consumption_out_of_range",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_drills (scenario TEXT)",
+            "INSERT INTO cli_drills VALUES (' fog')",
+            "padded_scenario",
+            "scenario",
+        ),
+    )
+
+    def test_leaf_families_dispatch_by_severity(self) -> None:
+        self.dispatch_scenarios(self.SCENARIOS)
+
+    def test_diagnostics_cli_states_runner_up_and_margin(self) -> None:
+        status, summary = self.diagnostics_summary(
+            "CREATE TABLE cli_margins (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO cli_margins VALUES (' TKT-1', ' '), ('TKT-2', ' ')",
+        )
+        self.assertEqual(status, 1)
+        self.assertEqual(summary["second_worst_family"], "padded_linked_reference")
+        self.assertEqual(summary["worst_family_margin_issues"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
