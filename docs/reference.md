@@ -313,6 +313,26 @@ severity beside its name, so a probe can tell whether
 the dominant shape can make the bundle partial without
 summing the per-severity counts.
 
+Count families judge stated counts past the top their
+column declares: a crowd capacity past 1000000, a drill
+or disruption crowd past its ceiling (100000 at a
+muster, 1000000 passengers affected), a forecast past
+10000000 expected tickets, an evasion survey count of
+zero checked or past 1000000, a length or position
+past the widest declared 500000 metres, a pass freeze
+outside 1..90 days, expected consumption outside
+1..1000000 milli-units per kilometre, a path or leg
+allowance past 120 and a blank scenario are warnings,
+while a scenario padded away from its CHECK vocabulary
+(leaf_fall, winter, heat, flood, fog, wind) is an
+error. The negative side of each count stays with the
+measure, tally or quantity family that already claims
+the column, except the freeze days and consumption,
+which are judged whole. The coherence summary also
+states the runner-up family and the worst family's
+margin over it, so a tie between two damaged shapes
+is told apart from one shape carrying the bundle.
+
 The full family catalogue, in report order. Errors make the
 answer partial; warnings never do.
 
@@ -447,6 +467,16 @@ answer partial; warnings never do.
 | `rank_out_of_range` | warning | fare bucket ranks past 20 ceiling |
 | `blank_phenomenon` | warning | phenomenon blank but present |
 | `padded_phenomenon` | error | phenomenon padded with whitespace |
+| `capacity_out_of_range` | warning | capacities past 1000000 ceiling |
+| `crowd_out_of_range` | warning | drill/disruption crowds past declared ceilings |
+| `expected_tickets_out_of_range` | warning | forecast tickets past 10000000 ceiling |
+| `survey_count_out_of_range` | warning | evasion survey counts past 1000000 ceiling |
+| `metre_out_of_range` | warning | lengths/positions past 500000 metre ceiling |
+| `freeze_days_out_of_range` | warning | pass freezes outside 1..90 days |
+| `consumption_out_of_range` | warning | expected consumption outside 1..1000000 |
+| `allowance_out_of_range` | warning | path/leg allowances past 120 ceiling |
+| `blank_scenario` | warning | scenario blank but present |
+| `padded_scenario` | error | scenario padded with whitespace |
 | `foreign_key` | error | SQLite foreign-key violations |
 
 Every family is stated in `by_check` even at zero, and every
@@ -468,7 +498,10 @@ issues (`worst_error_family_total_share_percent`,
 `worst_warning_family_total_share_percent`) beside its
 within-queue share, and the total issue count with the
 worst family's severity (`total_issues`,
-`worst_family_severity`) beside its name. The summary counts (`errors`, `warnings`, `issues`)
+`worst_family_severity`) beside its name, and the
+runner-up family with the worst family's margin over
+it (`second_worst_family`, `second_worst_family_issues`,
+`worst_family_margin_issues`). The summary counts (`errors`, `warnings`, `issues`)
 always describe the whole database, whatever `--check`,
 `--table` or `--min-severity` narrowed the findings list to,
 and `partial` follows the error total alone.
