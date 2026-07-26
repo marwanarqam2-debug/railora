@@ -87,6 +87,14 @@ class DispatchCase(ServiceTestCase):
         assert isinstance(summary, dict)
         return status, summary
 
+    # Each leaf suite states its dispatch scenarios as a
+    # table; the judging test is stated once here, so a
+    # new leaf adds rows, not a restated method.
+    SCENARIOS: tuple[tuple[str, str, str, str | None], ...] = ()
+
+    def test_leaf_families_dispatch_by_severity(self) -> None:
+        self.dispatch_scenarios(self.SCENARIOS)
+
 
 class ShapeFamilyCliTests(DispatchCase):
     """New shape families through the parser: partial follows severity.
@@ -98,21 +106,26 @@ class ShapeFamilyCliTests(DispatchCase):
     author wires an alert to.
     """
 
-    def test_blank_annotation_cli_warns_clean(self) -> None:
-        self.warns_clean(
+    SCENARIOS = (
+        (
             "CREATE TABLE cli_notes (note TEXT, description TEXT)",
             "INSERT INTO cli_notes VALUES (' ', 'stated')",
             "blank_annotation",
-        )
-
-    def test_padded_classification_cli_answers_partial(self) -> None:
-        status, payload = self.dispatch(
+            None,
+        ),
+        (
             "CREATE TABLE cli_triage (severity TEXT, kind TEXT)",
             "INSERT INTO cli_triage VALUES (' urgent', 'signal')",
             "padded_classification",
-        )
-        self.assertEqual((status, payload["partial"]), (1, True))
-        self.assertGreaterEqual(int(payload["errors"]), 1)  # type: ignore[arg-type]
+            "severity",
+        ),
+        (
+            "CREATE TABLE cli_energy (cumulative_milli_kwh INTEGER)",
+            "INSERT INTO cli_energy VALUES (-42)",
+            "negative_scaled_measure",
+            None,
+        ),
+    )
 
     def test_inverted_span_cli_names_the_pair(self) -> None:
         status, payload = self.dispatch(
@@ -132,13 +145,6 @@ class ShapeFamilyCliTests(DispatchCase):
         id_columns = [f["column"] for f in payload["findings"]]  # type: ignore[union-attr]
         self.assertEqual((status, id_columns), (1, ["entity_id"]))
 
-    def test_negative_scaled_measure_cli_warns_clean(self) -> None:
-        self.warns_clean(
-            "CREATE TABLE cli_energy (cumulative_milli_kwh INTEGER)",
-            "INSERT INTO cli_energy VALUES (-42)",
-            "negative_scaled_measure",
-        )
-
     def test_diagnostics_cli_states_the_severity_split(self) -> None:
         status, summary = self.diagnostics_summary(
             "CREATE TABLE cli_bundle_notes (note TEXT, owner TEXT)",
@@ -151,21 +157,20 @@ class ShapeFamilyCliTests(DispatchCase):
 
 
 class EnumAndContactDispatchTests(DispatchCase):
-    def test_padded_enum_cli_answers_partial(self) -> None:
-        status, payload = self.dispatch(
+    SCENARIOS = (
+        (
             "CREATE TABLE cli_roles (role TEXT, channel TEXT)",
             "INSERT INTO cli_roles VALUES (' driver', 'phone')",
             "padded_enum_spelling",
-        )
-        columns = [f["column"] for f in payload["findings"]]  # type: ignore[union-attr]
-        self.assertEqual((status, columns), (1, ["role"]))
-
-    def test_malformed_email_cli_warns_clean(self) -> None:
-        self.warns_clean(
+            "role",
+        ),
+        (
             "CREATE TABLE cli_members (email TEXT)",
             "INSERT INTO cli_members VALUES ('sam.example.test')",
             "malformed_email",
-        )
+            None,
+        ),
+    )
 
     def test_diagnostics_cli_states_the_worst_warning(self) -> None:
         status, summary = self.diagnostics_summary(
@@ -180,28 +185,26 @@ class EnumAndContactDispatchTests(DispatchCase):
 class FormFamilyDispatchTests(DispatchCase):
     """Form families through the parser: partial follows severity."""
 
-    def test_invalid_boolean_cli_answers_partial(self) -> None:
-        self.answers_partial(
+    SCENARIOS = (
+        (
             "CREATE TABLE cli_flags (refundable INTEGER, step_free INTEGER)",
             "INSERT INTO cli_flags VALUES (3, 1)",
             "invalid_boolean",
             "refundable",
-        )
-
-    def test_malformed_weekdays_cli_answers_partial(self) -> None:
-        status, payload = self.dispatch(
+        ),
+        (
             "CREATE TABLE cli_patterns (weekdays TEXT)",
             "INSERT INTO cli_patterns VALUES ('0,7')",
             "malformed_weekdays",
-        )
-        self.assertEqual((status, payload["partial"], payload["errors"]), (1, True, 1))
-
-    def test_blank_person_cli_warns_clean(self) -> None:
-        self.warns_clean(
+            "weekdays",
+        ),
+        (
             "CREATE TABLE cli_people (assigned_to TEXT)",
             "INSERT INTO cli_people VALUES (' ')",
             "blank_person",
-        )
+            None,
+        ),
+    )
 
     def test_diagnostics_cli_states_the_clean_split(self) -> None:
         status, payload = self.run_cli("diagnostics")
@@ -215,29 +218,26 @@ class FormFamilyDispatchTests(DispatchCase):
 class LinkFamilyDispatchTests(DispatchCase):
     """Link families through the parser: partial follows severity."""
 
-    def test_padded_code_reference_cli_answers_partial(self) -> None:
-        self.answers_partial(
+    SCENARIOS = (
+        (
             "CREATE TABLE cli_links (station_code TEXT, asset_code TEXT)",
             "INSERT INTO cli_links VALUES (' ALP', 'AST-9')",
             "padded_code_reference",
             "station_code",
-        )
-
-    def test_malformed_checksum_cli_warns_clean(self) -> None:
-        status, payload = self.dispatch(
+        ),
+        (
             "CREATE TABLE cli_frozen (checksum TEXT)",
             "INSERT INTO cli_frozen VALUES ('not-a-digest')",
             "malformed_checksum",
-        )
-        self.assertEqual((status, payload["partial"], payload["errors"]), (0, False, 0))
-
-    def test_blank_linked_reference_cli_warns_clean(self) -> None:
-        status, payload = self.dispatch(
+            None,
+        ),
+        (
             "CREATE TABLE cli_blank_refs (invoice_reference TEXT)",
             "INSERT INTO cli_blank_refs VALUES (' ')",
             "blank_linked_reference",
-        )
-        self.assertEqual((status, payload["check"]), (0, "blank_linked_reference"))
+            None,
+        ),
+    )
 
     def test_diagnostics_cli_states_the_error_issue_share(self) -> None:
         self.store.execute("CREATE TABLE cli_share (ticket_reference TEXT, note TEXT)")
@@ -251,27 +251,26 @@ class LinkFamilyDispatchTests(DispatchCase):
 class DeclaredFamilyDispatchTests(DispatchCase):
     """Declared families through the parser: partial follows severity."""
 
-    def test_blank_suffixed_status_cli_answers_partial(self) -> None:
-        self.answers_partial(
+    SCENARIOS = (
+        (
             "CREATE TABLE cli_sub (remedial_status TEXT)",
             "INSERT INTO cli_sub VALUES (' ')",
             "blank_suffixed_status",
             "remedial_status",
-        )
-
-    def test_grade_out_of_range_cli_warns_clean(self) -> None:
-        self.warns_clean(
+        ),
+        (
             "CREATE TABLE cli_grades (grade INTEGER)",
             "INSERT INTO cli_grades VALUES (9)",
             "grade_out_of_range",
-        )
-
-    def test_blank_serial_cli_warns_clean(self) -> None:
-        self.warns_clean(
+            None,
+        ),
+        (
             "CREATE TABLE cli_serials (serial TEXT)",
             "INSERT INTO cli_serials VALUES ('')",
             "blank_serial",
-        )
+            None,
+        ),
+    )
 
     def test_diagnostics_cli_states_the_warning_issue_share(self) -> None:
         self.store.execute("CREATE TABLE cli_warn_share (ticket_reference TEXT, note TEXT)")
@@ -317,9 +316,6 @@ class BoundsFamilyDispatchTests(DispatchCase):
             None,
         ),
     )
-
-    def test_leaf_families_dispatch_by_severity(self) -> None:
-        self.dispatch_scenarios(self.SCENARIOS)
 
     def test_diagnostics_cli_states_the_dirty_family_share(self) -> None:
         status, summary = self.diagnostics_summary(
@@ -368,9 +364,6 @@ class LimitsFamilyDispatchTests(DispatchCase):
             "step_free_route",
         ),
     )
-
-    def test_leaf_families_dispatch_by_severity(self) -> None:
-        self.dispatch_scenarios(self.SCENARIOS)
 
     def test_diagnostics_cli_states_the_clean_family_share(self) -> None:
         status, summary = self.diagnostics_summary(
@@ -421,9 +414,6 @@ class SpansFamilyDispatchTests(DispatchCase):
         ),
     )
 
-    def test_leaf_families_dispatch_by_severity(self) -> None:
-        self.dispatch_scenarios(self.SCENARIOS)
-
     def test_diagnostics_cli_states_the_worst_family_share(self) -> None:
         status, summary = self.diagnostics_summary(
             "CREATE TABLE cli_concentration (ticket_reference TEXT, note TEXT)",
@@ -473,9 +463,6 @@ class RangesFamilyDispatchTests(DispatchCase):
             "condition_grade",
         ),
     )
-
-    def test_leaf_families_dispatch_by_severity(self) -> None:
-        self.dispatch_scenarios(self.SCENARIOS)
 
     def test_diagnostics_cli_states_the_worst_severity_shares(self) -> None:
         status, summary = self.diagnostics_summary(
@@ -528,9 +515,6 @@ class ExtentsFamilyDispatchTests(DispatchCase):
         ),
     )
 
-    def test_leaf_families_dispatch_by_severity(self) -> None:
-        self.dispatch_scenarios(self.SCENARIOS)
-
     def test_diagnostics_cli_states_the_severity_family_shares(self) -> None:
         status, summary = self.diagnostics_summary(
             "CREATE TABLE cli_severity_shares (ticket_reference TEXT, note TEXT)",
@@ -577,9 +561,6 @@ class MagnitudesFamilyDispatchTests(DispatchCase):
             "required_cert",
         ),
     )
-
-    def test_leaf_families_dispatch_by_severity(self) -> None:
-        self.dispatch_scenarios(self.SCENARIOS)
 
     def test_diagnostics_cli_states_the_catalogue_shares(self) -> None:
         status, summary = self.diagnostics_summary(
@@ -628,9 +609,6 @@ class ReadingsFamilyDispatchTests(DispatchCase):
         ),
     )
 
-    def test_leaf_families_dispatch_by_severity(self) -> None:
-        self.dispatch_scenarios(self.SCENARIOS)
-
     def test_diagnostics_cli_states_the_total_shares(self) -> None:
         status, summary = self.diagnostics_summary(
             "CREATE TABLE cli_total_shares (ticket_reference TEXT, note TEXT)",
@@ -677,9 +655,6 @@ class GaugesFamilyDispatchTests(DispatchCase):
         ),
     )
 
-    def test_leaf_families_dispatch_by_severity(self) -> None:
-        self.dispatch_scenarios(self.SCENARIOS)
-
     def test_diagnostics_cli_states_total_and_worst_severity(self) -> None:
         status, summary = self.diagnostics_summary(
             "CREATE TABLE cli_totals (ticket_reference TEXT, note TEXT)",
@@ -725,9 +700,6 @@ class CountsFamilyDispatchTests(DispatchCase):
             "scenario",
         ),
     )
-
-    def test_leaf_families_dispatch_by_severity(self) -> None:
-        self.dispatch_scenarios(self.SCENARIOS)
 
     def test_diagnostics_cli_states_runner_up_and_margin(self) -> None:
         status, summary = self.diagnostics_summary(
