@@ -94,6 +94,12 @@ class DataQualityMetricsTests(ServiceTestCase):
             "INSERT INTO scratch_gauge_gauges VALUES (1000001, ' fog'), (900, 'rain')",
             {"tally_out_of_range": 1, "padded_phenomenon": 1, "blank_phenomenon": 0},
         ),
+        (
+            "counts",
+            "CREATE TABLE scratch_count_gauges (capacity INTEGER, scenario TEXT)",
+            "INSERT INTO scratch_count_gauges VALUES (1000001, ' fog'), (900, 'rain')",
+            {"capacity_out_of_range": 1, "padded_scenario": 1, "blank_scenario": 0},
+        ),
     )
 
     def test_leaf_family_gauges_move_with_their_findings(self) -> None:

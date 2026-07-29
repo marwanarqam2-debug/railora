@@ -285,7 +285,11 @@ def coherence_summary(quality: values.Report) -> values.Report:
     probe reading the concentration needs neither the
     per-severity counts summed nor the catalogue opened
     to learn whether the dominant shape can make the
-    bundle partial.
+    bundle partial. The runner-up family and the worst
+    family's margin over it state whether that dominance
+    is a tie or a rout: a margin of zero is two damaged
+    shapes sharing the lead, a wide margin is one shape
+    carrying the bundle alone.
     """
     by_check = quality["by_check"]
     entries = by_check if isinstance(by_check, list) else []
@@ -351,6 +355,17 @@ def coherence_summary(quality: values.Report) -> values.Report:
     # without dividing the counts itself.
     summary["worst_family_share_percent"] = _share_percent(
         _entry_issues(worst) if worst is not None else 0, total_issues
+    )
+    # The runner-up beside the worst: ranked by the same
+    # issue count, so a tie states margin zero rather
+    # than hiding the second damaged shape behind the
+    # first family's name.
+    ranked = sorted(dirty, key=_entry_issues, reverse=True)
+    runner_up = ranked[1] if len(ranked) > 1 else None
+    summary["second_worst_family"] = runner_up["check"] if runner_up is not None else None
+    summary["second_worst_family_issues"] = _entry_issues(runner_up) if runner_up is not None else 0
+    summary["worst_family_margin_issues"] = (_entry_issues(worst) if worst is not None else 0) - (
+        _entry_issues(runner_up) if runner_up is not None else 0
     )
     # Per severity, stated in one walk: the worst family
     # named with its count, the queue's issues and their

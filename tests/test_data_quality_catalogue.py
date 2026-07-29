@@ -12,6 +12,7 @@ from typing import ClassVar
 
 from railora import data_quality
 from railora.data_quality_bounds import BOUNDS_FAMILIES
+from railora.data_quality_counts import COUNT_FAMILIES
 from railora.data_quality_extents import EXTENTS_FAMILIES
 from railora.data_quality_gauges import GAUGE_FAMILIES
 from railora.data_quality_limits import LIMITS_FAMILIES
@@ -235,6 +236,16 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "rank_out_of_range": "warning",
         "blank_phenomenon": "warning",
         "padded_phenomenon": "error",
+        "capacity_out_of_range": "warning",
+        "crowd_out_of_range": "warning",
+        "expected_tickets_out_of_range": "warning",
+        "survey_count_out_of_range": "warning",
+        "metre_out_of_range": "warning",
+        "freeze_days_out_of_range": "warning",
+        "consumption_out_of_range": "warning",
+        "allowance_out_of_range": "warning",
+        "blank_scenario": "warning",
+        "padded_scenario": "error",
         "foreign_key": "error",
     }
 
@@ -409,7 +420,7 @@ class ReadingsCatalogueDepthTests(CatalogueDepthCase):
 class GaugesCatalogueDepthTests(CatalogueDepthCase):
     __test__ = True
     families = GAUGE_FAMILIES
-    following = "foreign_key"
+    following = "capacity_out_of_range"
     partial: ClassVar[set[str]] = {"padded_phenomenon"}
     described: ClassVar[dict[str, str]] = {
         "tally_out_of_range": "1000000",
@@ -420,4 +431,21 @@ class GaugesCatalogueDepthTests(CatalogueDepthCase):
         "min_hours_out_of_range": "8760",
         "rank_out_of_range": "20",
         "padded_phenomenon": "whitespace",
+    }
+
+
+class CountsCatalogueDepthTests(CatalogueDepthCase):
+    __test__ = True
+    families = COUNT_FAMILIES
+    following = "foreign_key"
+    partial: ClassVar[set[str]] = {"padded_scenario"}
+    described: ClassVar[dict[str, str]] = {
+        "capacity_out_of_range": "1000000",
+        "expected_tickets_out_of_range": "10000000",
+        "survey_count_out_of_range": "1000000",
+        "metre_out_of_range": "500000",
+        "freeze_days_out_of_range": "1 to 90",
+        "consumption_out_of_range": "1 to 1000000",
+        "allowance_out_of_range": "120",
+        "padded_scenario": "whitespace",
     }

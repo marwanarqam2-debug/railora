@@ -153,6 +153,16 @@ FAMILY_DESCRIPTIONS = {
     "rank_out_of_range": "fare bucket ranks past the declared 20 ceiling",
     "blank_phenomenon": "phenomenon columns blank but present, outside its vocabulary",
     "padded_phenomenon": "phenomenon spellings padded with whitespace no board matches",
+    "capacity_out_of_range": "capacities past the declared 1000000 crowd ceiling",
+    "crowd_out_of_range": "drill or disruption crowds past the ceiling each declares",
+    "expected_tickets_out_of_range": "forecast tickets past the declared 10000000 ceiling",
+    "survey_count_out_of_range": "evasion survey counts past the declared 1000000 ceiling",
+    "metre_out_of_range": "lengths or positions past the declared 500000 metre ceiling",
+    "freeze_days_out_of_range": "pass freeze lengths outside the declared 1 to 90 days",
+    "consumption_out_of_range": "expected consumption outside the declared 1 to 1000000 span",
+    "allowance_out_of_range": "path or leg allowances past the declared 120 ceiling",
+    "blank_scenario": "scenario columns blank but present, outside its vocabulary",
+    "padded_scenario": "scenario spellings padded with whitespace no board matches",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

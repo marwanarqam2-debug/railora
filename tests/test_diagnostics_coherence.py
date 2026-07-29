@@ -28,6 +28,12 @@ class SummaryCase(ServiceTestCase):
         assert isinstance(summary, dict) and summary
         return summary
 
+    def scratch_summary(self, ddl: str, rows: str) -> dict[str, object]:
+        """One scratch register judged, summary read back."""
+        self.store.execute(ddl)
+        self.store.execute(rows)
+        return self.summary()
+
 
 class CoherenceSummaryTests(SummaryCase):
     def test_clean_bundle_states_every_family_clean(self) -> None:
@@ -71,9 +77,10 @@ class CoherenceSeveritySplitTests(SummaryCase):
         self.assertEqual(clean["worst_error_family_issues"], 0)
 
     def test_warning_only_findings_name_no_error_family(self) -> None:
-        self.store.execute("CREATE TABLE scratch_notes_diag (note TEXT, owner TEXT)")
-        self.store.execute("INSERT INTO scratch_notes_diag VALUES (' ', ' ')")
-        warned = self.summary()
+        warned = self.scratch_summary(
+            "CREATE TABLE scratch_notes_diag (note TEXT, owner TEXT)",
+            "INSERT INTO scratch_notes_diag VALUES (' ', ' ')",
+        )
         self.assertEqual(warned["error_families_with_findings"], 0)
         self.assertEqual(warned["warning_families_with_findings"], 2)
         self.assertIsNone(warned["worst_error_family"])
@@ -98,11 +105,10 @@ class WorstWarningFamilyTests(SummaryCase):
         self.assertEqual(clean["worst_warning_family_issues"], 0)
 
     def test_worst_warning_is_the_largest_warning_family(self) -> None:
-        self.store.execute("CREATE TABLE scratch_warn (note TEXT, owner TEXT)")
-        self.store.execute(
-            "INSERT INTO scratch_warn VALUES (' ', 'x'), (' ', ' '), (' ', 'y'), ('ok', ' ')"
+        warned = self.scratch_summary(
+            "CREATE TABLE scratch_warn (note TEXT, owner TEXT)",
+            "INSERT INTO scratch_warn VALUES (' ', 'x'), (' ', ' '), (' ', 'y'), ('ok', ' ')",
         )
-        warned = self.summary()
         self.assertEqual(warned["worst_warning_family"], "blank_annotation")
         self.assertEqual(warned["worst_warning_family_issues"], 3)
         self.assertIsNone(warned["worst_error_family"])
@@ -162,18 +168,18 @@ class ErrorIssueShareTests(SummaryCase):
         # One padded linked reference (error) beside three
         # blank notes (warnings): a quarter of the issues are
         # errors, however the dirty-family counts fall.
-        self.store.execute("CREATE TABLE scratch_share (ticket_reference TEXT, note TEXT)")
-        self.store.execute(
-            "INSERT INTO scratch_share VALUES (' TKT-1', ' '), ('TKT-2', ' '), ('TKT-3', ' ')"
+        mixed = self.scratch_summary(
+            "CREATE TABLE scratch_share (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO scratch_share VALUES (' TKT-1', ' '), ('TKT-2', ' '), ('TKT-3', ' ')",
         )
-        mixed = self.summary()
         self.assertEqual((mixed["error_issues"], mixed["warning_issues"]), (1, 3))
         self.assertEqual(mixed["error_issue_share_percent"], 25.0)
 
     def test_warning_only_bundle_is_no_error_share(self) -> None:
-        self.store.execute("CREATE TABLE scratch_share_warn (owner TEXT)")
-        self.store.execute("INSERT INTO scratch_share_warn VALUES (' '), (' ')")
-        warned = self.summary()
+        warned = self.scratch_summary(
+            "CREATE TABLE scratch_share_warn (owner TEXT)",
+            "INSERT INTO scratch_share_warn VALUES (' '), (' ')",
+        )
         self.assertEqual(warned["error_issue_share_percent"], 0.0)
         self.assertEqual(warned["warning_issues"], 2)
 
@@ -189,11 +195,10 @@ class WarningIssueShareTests(SummaryCase):
         # One padded linked reference (error) beside three
         # blank notes (warnings): three quarters of the issues
         # are confirmations outstanding, stated directly.
-        self.store.execute("CREATE TABLE scratch_warn_share (ticket_reference TEXT, note TEXT)")
-        self.store.execute(
-            "INSERT INTO scratch_warn_share VALUES (' TKT-1', ' '), ('TKT-2', ' '), ('TKT-3', ' ')"
+        mixed = self.scratch_summary(
+            "CREATE TABLE scratch_warn_share (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO scratch_warn_share VALUES (' TKT-1', ' '), ('TKT-2', ' '), ('TKT-3', ' ')",
         )
-        mixed = self.summary()
         self.assertEqual(mixed["warning_issue_share_percent"], 75.0)
         total_share = float(mixed["warning_issue_share_percent"]) + float(  # type: ignore[arg-type]
             mixed["error_issue_share_percent"]  # type: ignore[arg-type]
@@ -201,9 +206,10 @@ class WarningIssueShareTests(SummaryCase):
         self.assertEqual(total_share, 100.0)
 
     def test_warning_only_bundle_is_all_warning_share(self) -> None:
-        self.store.execute("CREATE TABLE scratch_warn_only (owner TEXT)")
-        self.store.execute("INSERT INTO scratch_warn_only VALUES (' '), (' ')")
-        warned = self.summary()
+        warned = self.scratch_summary(
+            "CREATE TABLE scratch_warn_only (owner TEXT)",
+            "INSERT INTO scratch_warn_only VALUES (' '), (' ')",
+        )
         self.assertEqual(warned["warning_issue_share_percent"], 100.0)
 
 
@@ -224,9 +230,10 @@ class DirtyFamilyShareTests(SummaryCase):
         self.assertEqual(spread["dirty_family_share_percent"], round(100 / families, 1))
 
     def test_second_dirty_family_doubles_the_share(self) -> None:
-        self.store.execute("CREATE TABLE scratch_spread (ticket_reference TEXT, note TEXT)")
-        self.store.execute("INSERT INTO scratch_spread VALUES (' TKT-1', ' ')")
-        spread = self.summary()
+        spread = self.scratch_summary(
+            "CREATE TABLE scratch_spread (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO scratch_spread VALUES (' TKT-1', ' ')",
+        )
         families = int(spread["families"])  # type: ignore[arg-type]
         self.assertEqual(spread["families_with_findings"], 2)
         self.assertEqual(spread["dirty_family_share_percent"], round(200 / families, 1))
@@ -250,9 +257,10 @@ class CleanFamilyShareTests(SummaryCase):
         )
 
     def test_clean_and_dirty_shares_add_to_the_whole(self) -> None:
-        self.store.execute("CREATE TABLE scratch_clean_share (ticket_reference TEXT, note TEXT)")
-        self.store.execute("INSERT INTO scratch_clean_share VALUES (' TKT-1', ' ')")
-        spread = self.summary()
+        spread = self.scratch_summary(
+            "CREATE TABLE scratch_clean_share (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO scratch_clean_share VALUES (' TKT-1', ' ')",
+        )
         total = float(spread["clean_family_share_percent"]) + float(  # type: ignore[arg-type]
             spread["dirty_family_share_percent"]  # type: ignore[arg-type]
         )
@@ -275,11 +283,10 @@ class WorstFamilyShareTests(SummaryCase):
         self.assertEqual(concentrated["worst_family_share_percent"], 100.0)
 
     def test_spread_findings_lower_the_worst_share(self) -> None:
-        self.store.execute("CREATE TABLE scratch_concentration (ticket_reference TEXT, note TEXT)")
-        self.store.execute(
-            "INSERT INTO scratch_concentration VALUES (' TKT-1', ' '), ('TKT-2', ' ')"
+        spread = self.scratch_summary(
+            "CREATE TABLE scratch_concentration (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO scratch_concentration VALUES (' TKT-1', ' '), ('TKT-2', ' ')",
         )
-        spread = self.summary()
         self.assertEqual(spread["worst_family"], "blank_annotation")
         self.assertEqual(spread["worst_family_issues"], 2)
         self.assertEqual(spread["worst_family_share_percent"], 66.7)
@@ -297,18 +304,20 @@ class WorstSeverityShareTests(SummaryCase):
         # One padded linked reference (the only error) beside
         # two blank notes: the error queue is one family
         # whole, however the warnings dilute the total share.
-        self.store.execute("CREATE TABLE scratch_queue (ticket_reference TEXT, note TEXT)")
-        self.store.execute("INSERT INTO scratch_queue VALUES (' TKT-1', ' '), ('TKT-2', ' ')")
-        mixed = self.summary()
+        mixed = self.scratch_summary(
+            "CREATE TABLE scratch_queue (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO scratch_queue VALUES (' TKT-1', ' '), ('TKT-2', ' ')",
+        )
         self.assertEqual(mixed["worst_error_family"], "padded_linked_reference")
         self.assertEqual(mixed["worst_error_family_share_percent"], 100.0)
         self.assertEqual(mixed["worst_warning_family_share_percent"], 100.0)
         self.assertEqual(mixed["worst_family_share_percent"], 66.7)
 
     def test_spread_warnings_lower_only_the_warning_share(self) -> None:
-        self.store.execute("CREATE TABLE scratch_queues (note TEXT, owner TEXT)")
-        self.store.execute("INSERT INTO scratch_queues VALUES (' ', 'x'), (' ', 'y'), (' ', ' ')")
-        warned = self.summary()
+        warned = self.scratch_summary(
+            "CREATE TABLE scratch_queues (note TEXT, owner TEXT)",
+            "INSERT INTO scratch_queues VALUES (' ', 'x'), (' ', 'y'), (' ', ' ')",
+        )
         self.assertEqual(warned["worst_warning_family"], "blank_annotation")
         self.assertEqual(warned["worst_warning_family_share_percent"], 75.0)
         self.assertEqual(warned["worst_error_family_share_percent"], 0.0)
@@ -363,9 +372,10 @@ class SeverityCatalogueShareTests(SummaryCase):
         self.assertEqual(clean["clean_warning_catalogue_share_percent"], 100.0)
 
     def test_one_dirty_error_is_its_error_catalogue_share(self) -> None:
-        self.store.execute("CREATE TABLE scratch_catalogue_share (ticket_reference TEXT)")
-        self.store.execute("INSERT INTO scratch_catalogue_share VALUES (' TKT-1')")
-        spread = self.summary()
+        spread = self.scratch_summary(
+            "CREATE TABLE scratch_catalogue_share (ticket_reference TEXT)",
+            "INSERT INTO scratch_catalogue_share VALUES (' TKT-1')",
+        )
         dirty = int(spread["error_families_with_findings"])  # type: ignore[arg-type]
         clean = int(spread["clean_error_families"])  # type: ignore[arg-type]
         self.assertEqual(
@@ -397,20 +407,20 @@ class WorstSeverityTotalShareTests(SummaryCase):
         self.assertEqual(clean["worst_warning_family_total_share_percent"], 0.0)
 
     def test_mixed_bundle_splits_the_total_between_queues(self) -> None:
-        self.store.execute("CREATE TABLE scratch_total_shares (ticket_reference TEXT, note TEXT)")
-        self.store.execute(
-            "INSERT INTO scratch_total_shares VALUES (' TKT-1', ' '), ('TKT-2', ' ')"
+        mixed = self.scratch_summary(
+            "CREATE TABLE scratch_total_shares (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO scratch_total_shares VALUES (' TKT-1', ' '), ('TKT-2', ' ')",
         )
-        mixed = self.summary()
         self.assertEqual(mixed["worst_error_family_total_share_percent"], 33.3)
         self.assertEqual(mixed["worst_warning_family_total_share_percent"], 66.7)
         self.assertEqual(mixed["worst_error_family_share_percent"], 100.0)
         self.assertEqual(mixed["worst_warning_family_share_percent"], 100.0)
 
     def test_warning_only_bundle_gives_the_warning_queue_the_total(self) -> None:
-        self.store.execute("CREATE TABLE scratch_warning_total (note TEXT)")
-        self.store.execute("INSERT INTO scratch_warning_total VALUES (' '), (' ')")
-        warned = self.summary()
+        warned = self.scratch_summary(
+            "CREATE TABLE scratch_warning_total (note TEXT)",
+            "INSERT INTO scratch_warning_total VALUES (' '), (' ')",
+        )
         self.assertEqual(warned["worst_warning_family_total_share_percent"], 100.0)
         self.assertEqual(warned["worst_error_family_total_share_percent"], 0.0)
 
@@ -424,11 +434,10 @@ class TotalIssuesWorstSeverityTests(SummaryCase):
         self.assertIsNone(clean["worst_family_severity"])
 
     def test_mixed_bundle_totals_issues_and_names_error_severity(self) -> None:
-        self.store.execute("CREATE TABLE scratch_totals (ticket_reference TEXT, note TEXT)")
-        self.store.execute(
-            "INSERT INTO scratch_totals VALUES (' TKT-1', ' '), (' TKT-2', ' '), ('TKT-3', ' ')"
+        mixed = self.scratch_summary(
+            "CREATE TABLE scratch_totals (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO scratch_totals VALUES (' TKT-1', ' '), (' TKT-2', ' '), ('TKT-3', ' ')",
         )
-        mixed = self.summary()
         self.assertEqual(mixed["total_issues"], 5)
         self.assertEqual(
             int(mixed["total_issues"]),  # type: ignore[arg-type]
@@ -443,3 +452,42 @@ class TotalIssuesWorstSeverityTests(SummaryCase):
         concentrated = self.summary()
         self.assertEqual(concentrated["total_issues"], 1)
         self.assertEqual(concentrated["worst_family_severity"], "error")
+
+
+class RunnerUpMarginTests(SummaryCase):
+    """The runner-up family and the worst family's margin."""
+
+    def test_clean_bundle_states_no_runner_up(self) -> None:
+        clean = self.summary()
+        self.assertIsNone(clean["second_worst_family"])
+        self.assertEqual(clean["second_worst_family_issues"], 0)
+        self.assertEqual(clean["worst_family_margin_issues"], 0)
+
+    def test_single_dirty_family_margin_is_its_whole_count(self) -> None:
+        single = self.scratch_summary(
+            "CREATE TABLE scratch_margin_single (note TEXT)",
+            "INSERT INTO scratch_margin_single VALUES (' '), (' ')",
+        )
+        self.assertEqual(single["worst_family"], "blank_annotation")
+        self.assertIsNone(single["second_worst_family"])
+        self.assertEqual(single["worst_family_margin_issues"], 2)
+
+    def test_tied_families_state_zero_margin(self) -> None:
+        tied = self.scratch_summary(
+            "CREATE TABLE scratch_margin_tied (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO scratch_margin_tied VALUES (' TKT-1', ' ')",
+        )
+        self.assertEqual(tied["second_worst_family_issues"], 1)
+        self.assertEqual(tied["worst_family_margin_issues"], 0)
+        self.assertNotEqual(tied["second_worst_family"], tied["worst_family"])
+
+    def test_dominant_family_margin_over_runner_up(self) -> None:
+        rout = self.scratch_summary(
+            "CREATE TABLE scratch_margin_rout (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO scratch_margin_rout VALUES (' TKT-1', ' '), ('TKT-2', ' '), "
+            "('TKT-3', ' ')",
+        )
+        self.assertEqual(rout["worst_family"], "blank_annotation")
+        self.assertEqual(rout["second_worst_family"], "padded_linked_reference")
+        self.assertEqual(rout["second_worst_family_issues"], 1)
+        self.assertEqual(rout["worst_family_margin_issues"], 2)
