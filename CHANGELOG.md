@@ -6,6 +6,31 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.94.0] - 2023-12-27
+
+### Added
+- Ten count coherence families in a new leaf module: crowd
+  capacities, drill and disruption crowds, forecast tickets,
+  evasion survey counts, metre lengths and positions, pass
+  freeze days, expected consumption and path/leg allowances
+  past the span each column declares, and blank/padded
+  scenario spellings, judged whole where no neighbour family
+  claims the negative side. Evacuated drill counts join the
+  negative-tally family, and a shared zero-or-past named
+  ceiling predicate joins the coherence core.
+- Diagnostics coherence summary runner-up family and the
+  worst family's margin over it beside its name.
+- Count scratch, contract, catalogue-depth, CLI dispatch and
+  metrics-gauge suites, plus runner-up and margin suites.
+
+### Changed
+- CLI dispatch scenarios for the shape, enum, form, link and
+  declared families stated as tables judged row by row, with
+  the leaf dispatch test stated once in the shared dispatch
+  case; diagnostics scratch summaries stated once in the
+  shared summary case.
+
+
 ## [0.93.0] - 2023-12-27
 
 ### Added
