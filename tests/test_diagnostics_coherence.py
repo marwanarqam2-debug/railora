@@ -484,7 +484,8 @@ class RunnerUpMarginTests(SummaryCase):
     def test_dominant_family_margin_over_runner_up(self) -> None:
         rout = self.scratch_summary(
             "CREATE TABLE scratch_margin_rout (ticket_reference TEXT, note TEXT)",
-            "INSERT INTO scratch_margin_rout VALUES (' TKT-1', ' '), ('TKT-2', ' '), ('TKT-3', ' ')",
+            "INSERT INTO scratch_margin_rout VALUES (' TKT-1', ' '), ('TKT-2', ' '), "
+            "('TKT-3', ' ')",
         )
         self.assertEqual(rout["worst_family"], "blank_annotation")
         self.assertEqual(rout["second_worst_family"], "padded_linked_reference")
