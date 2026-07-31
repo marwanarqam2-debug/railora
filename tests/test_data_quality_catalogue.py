@@ -246,6 +246,9 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "allowance_out_of_range": "warning",
         "blank_scenario": "warning",
         "padded_scenario": "error",
+        "money_amount_out_of_range": "warning",
+        "appraisal_tenths_out_of_range": "warning",
+        "regime_tenths_out_of_range": "warning",
         "foreign_key": "error",
     }
 
@@ -437,7 +440,7 @@ class GaugesCatalogueDepthTests(CatalogueDepthCase):
 class CountsCatalogueDepthTests(CatalogueDepthCase):
     __test__ = True
     families = COUNT_FAMILIES
-    following = "foreign_key"
+    following = "money_amount_out_of_range"
     partial: ClassVar[set[str]] = {"padded_scenario"}
     described: ClassVar[dict[str, str]] = {
         "capacity_out_of_range": "1000000",

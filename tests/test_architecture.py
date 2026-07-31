@@ -90,6 +90,7 @@ class LayeringTests(unittest.TestCase):
         # and what a leaf may import all name the same set, so
         # a new family module is declared in one place.
         leaves = {
+            "data_quality_amounts",
             "data_quality_bounds",
             "data_quality_catalogue",
             "data_quality_core",
