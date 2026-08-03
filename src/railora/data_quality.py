@@ -205,7 +205,8 @@ def negative_minutes_checks(store: Store, schema: dict[str, list[str]]) -> list[
         store,
         schema,
         lambda column: (
-            column.endswith(("_min", "_minutes")) and column not in SIGNED_MINUTE_COLUMNS
+            (column == "minutes" or column.endswith(("_min", "_minutes")))
+            and column not in SIGNED_MINUTE_COLUMNS
         ),
         core._below_zero,
     )
@@ -328,7 +329,7 @@ def negative_measure_checks(store: Store, schema: dict[str, list[str]]) -> list[
     return core._shaped_family(
         store,
         schema,
-        core._suffixed(*MEASURE_SUFFIXES, exact=("capacity",)),
+        core._suffixed(*MEASURE_SUFFIXES, exact=("capacity", "points")),
         core._below_zero,
     )
 

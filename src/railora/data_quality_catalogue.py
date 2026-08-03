@@ -163,9 +163,14 @@ FAMILY_DESCRIPTIONS = {
     "allowance_out_of_range": "path or leg allowances past the declared 120 ceiling",
     "blank_scenario": "scenario columns blank but present, outside its vocabulary",
     "padded_scenario": "scenario spellings padded with whitespace no board matches",
-    "money_amount_out_of_range": "capital or maintenance money past the declared 100000000000 ceiling",
+    "money_amount_out_of_range": "capital money past the declared 100000000000 cent ceiling",
     "appraisal_tenths_out_of_range": "appraisal tenths past the widest declared 100000 ceiling",
     "regime_tenths_out_of_range": "regime tenths past the ceiling each column declares",
+    "minute_ceiling_out_of_range": "minute amounts of zero where forbidden, or past their ceiling",
+    "treatment_interval_out_of_range": "treatment intervals of zero or past the declared 90 days",
+    "volume_out_of_range": "wagon volumes past the declared 10000000 litre ceiling",
+    "scaled_amount_out_of_range": "scaled energy or fuel amounts past the ceiling each declares",
+    "minimum_out_of_range": "stated amounts below the minimum each column declares",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

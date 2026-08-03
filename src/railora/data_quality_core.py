@@ -224,6 +224,24 @@ def _zero_or_past_named_ceilings(
     return predicate
 
 
+def _below_named_floors(floors: dict[str, int]) -> Callable[[str], str]:
+    """Present yet below the floor each named column declares.
+
+    A group request seats at least two and a component
+    life at least one day, with the negative side already
+    judged by the measure family that claims the column.
+    What remains is the present value under its floor,
+    stated here beside the ceiling table so each family
+    declares only its floors. Null stays unjudged, as
+    absence is a stated scope.
+    """
+
+    def predicate(column: str) -> str:
+        return f'"{column}" >= 0 AND "{column}" < {floors[column]}'
+
+    return predicate
+
+
 def _outside_named_spans(spans: dict[str, tuple[int, int]]) -> Callable[[str], str]:
     """Outside the span each named column declares, stated once.
 

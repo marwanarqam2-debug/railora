@@ -249,6 +249,11 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "money_amount_out_of_range": "warning",
         "appraisal_tenths_out_of_range": "warning",
         "regime_tenths_out_of_range": "warning",
+        "minute_ceiling_out_of_range": "warning",
+        "treatment_interval_out_of_range": "warning",
+        "volume_out_of_range": "warning",
+        "scaled_amount_out_of_range": "warning",
+        "minimum_out_of_range": "warning",
         "foreign_key": "error",
     }
 
