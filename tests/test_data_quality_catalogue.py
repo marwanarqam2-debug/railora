@@ -254,6 +254,8 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "volume_out_of_range": "warning",
         "scaled_amount_out_of_range": "warning",
         "minimum_out_of_range": "warning",
+        "blank_target_measure": "warning",
+        "padded_target_measure": "error",
         "foreign_key": "error",
     }
 

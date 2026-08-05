@@ -298,6 +298,42 @@ def minimum_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     return _family(store, schema, _is_minimum, core._below_named_floors(MINIMUM_FLOORS))
 
 
+_is_target_measure = core._named("target_measure")
+
+
+def blank_target_measure_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Target-measure columns filled in with blank text.
+
+    An improvement plan states its target measure --
+    right time, punctuality, cancellations, mean delay
+    -- from a CHECK vocabulary with no blank member, and
+    breach boards group plans by exactly that word. A
+    blank measure claims a plan will move a number and
+    records none of which, so the plan reads as governed
+    while no punctuality, cancellation or delay figure
+    was ever named. Warning beside the blank scenario:
+    the plan is readable, only its stated measure is
+    missing.
+    """
+    return _family(store, schema, _is_target_measure, core._blank_text)
+
+
+def padded_target_measure_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Target-measure spellings padded with whitespace.
+
+    A ``' ppm'`` plan passes presence, yet no board
+    filtering on ``ppm`` will ever list it, and the
+    regime is replanned as if punctuality had no plan
+    while the register counts the measure stated. The
+    vocabulary is CHECKed exact, so a padded spelling
+    arrived after the checks were dropped. Error beside
+    the padded scenario: measure-based reports lose the
+    plan while totals keep counting it governed, the
+    grouping lie at regime scale.
+    """
+    return _family(store, schema, _is_target_measure, core._padded_text)
+
+
 # (family name, severity, runner) for the amount
 # families, in catalogue order, extended into
 # SHAPE_FAMILIES by railora.data_quality_shapes beside
@@ -311,4 +347,6 @@ AMOUNT_FAMILIES = (
     ("volume_out_of_range", "warning", volume_checks),
     ("scaled_amount_out_of_range", "warning", scaled_amount_checks),
     ("minimum_out_of_range", "warning", minimum_checks),
+    ("blank_target_measure", "warning", blank_target_measure_checks),
+    ("padded_target_measure", "error", padded_target_measure_checks),
 )

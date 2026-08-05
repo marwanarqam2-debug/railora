@@ -171,6 +171,8 @@ FAMILY_DESCRIPTIONS = {
     "volume_out_of_range": "wagon volumes past the declared 10000000 litre ceiling",
     "scaled_amount_out_of_range": "scaled energy or fuel amounts past the ceiling each declares",
     "minimum_out_of_range": "stated amounts below the minimum each column declares",
+    "blank_target_measure": "target-measure columns blank but present, outside its vocabulary",
+    "padded_target_measure": "target-measure spellings padded with whitespace no board matches",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 
