@@ -364,8 +364,15 @@ def coherence_summary(quality: values.Report) -> values.Report:
     runner_up = ranked[1] if len(ranked) > 1 else None
     summary["second_worst_family"] = runner_up["check"] if runner_up is not None else None
     summary["second_worst_family_issues"] = _entry_issues(runner_up) if runner_up is not None else 0
-    summary["worst_family_margin_issues"] = (_entry_issues(worst) if worst is not None else 0) - (
-        _entry_issues(runner_up) if runner_up is not None else 0
+    worst_issues = _entry_issues(worst) if worst is not None else 0
+    runner_up_issues = _entry_issues(runner_up) if runner_up is not None else 0
+    summary["worst_family_margin_issues"] = worst_issues - runner_up_issues
+    summary["second_worst_family_share_percent"] = _share_percent(runner_up_issues, total_issues)
+    summary["worst_family_margin_share_percent"] = _share_percent(
+        worst_issues - runner_up_issues, total_issues
+    )
+    summary["worst_two_families_share_percent"] = _share_percent(
+        worst_issues + runner_up_issues, total_issues
     )
     # Per severity, stated in one walk: the worst family
     # named with its count, the queue's issues and their
