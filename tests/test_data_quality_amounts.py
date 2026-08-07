@@ -335,3 +335,58 @@ class MinimumTests(ScratchCase):
             "minimum_out_of_range",
             "negative_measure",
         )
+
+
+class TargetMeasureTests(ScratchCase):
+    def test_blank_target_measure_warns(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_plans_blank (target_measure TEXT)",
+            "INSERT INTO scratch_plans_blank VALUES (' '), ('ppm')",
+            "blank_target_measure",
+            {"target_measure": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_padded_target_measure_is_an_error(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_plans_padded (target_measure TEXT)",
+            "INSERT INTO scratch_plans_padded VALUES (' ppm'), ('mean_delay')",
+            "padded_target_measure",
+            {"target_measure": 1},
+            "error",
+            partial=True,
+        )
+
+    def test_declared_measures_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_plans_named (target_measure TEXT)",
+            "INSERT INTO scratch_plans_named VALUES ('right_time'), ('cancellations'), (NULL)",
+            "padded_target_measure",
+        )
+
+
+class AmountContractTests(RailoraTestCase):
+    """The declared amounts state ordered, positive bounds."""
+
+    def test_every_declared_ceiling_is_positive(self) -> None:
+        refs.assert_ceilings_positive(
+            self,
+            (
+                amounts.MONEY_CEILINGS,
+                amounts.APPRAISAL_CEILINGS,
+                amounts.REGIME_CEILINGS,
+                amounts.MINUTE_CEILINGS,
+                amounts.SCALED_CEILINGS,
+            ),
+        )
+        refs.assert_single_ceilings_positive(
+            self,
+            (amounts.TREATMENT_CEILING, amounts.VOLUME_CEILING),
+        )
+
+    def test_every_declared_floor_is_positive(self) -> None:
+        refs.assert_ceilings_positive(self, (amounts.MINIMUM_FLOORS,))
+
+    def test_amount_severities_are_stated_per_family(self) -> None:
+        refs.assert_only_error_family(self, amounts.AMOUNT_FAMILIES, "padded_target_measure")
