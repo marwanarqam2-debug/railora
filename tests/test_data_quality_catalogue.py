@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import ClassVar
 
 from railora import data_quality
+from railora.data_quality_amounts import AMOUNT_FAMILIES
 from railora.data_quality_bounds import BOUNDS_FAMILIES
 from railora.data_quality_counts import COUNT_FAMILIES
 from railora.data_quality_extents import EXTENTS_FAMILIES
@@ -458,4 +459,20 @@ class CountsCatalogueDepthTests(CatalogueDepthCase):
         "consumption_out_of_range": "1 to 1000000",
         "allowance_out_of_range": "120",
         "padded_scenario": "whitespace",
+    }
+
+
+class AmountsCatalogueDepthTests(CatalogueDepthCase):
+    __test__ = True
+    families = AMOUNT_FAMILIES
+    following = "foreign_key"
+    partial: ClassVar[set[str]] = {"padded_target_measure"}
+    described: ClassVar[dict[str, str]] = {
+        "money_amount_out_of_range": "100000000000",
+        "appraisal_tenths_out_of_range": "100000",
+        "minute_ceiling_out_of_range": "ceiling",
+        "treatment_interval_out_of_range": "90",
+        "volume_out_of_range": "10000000",
+        "minimum_out_of_range": "minimum",
+        "padded_target_measure": "whitespace",
     }
