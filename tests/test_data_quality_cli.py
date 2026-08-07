@@ -711,5 +711,52 @@ class CountsFamilyDispatchTests(DispatchCase):
         self.assertEqual(summary["worst_family_margin_issues"], 1)
 
 
+class AmountsFamilyDispatchTests(DispatchCase):
+    """Amount families through the parser: partial follows severity."""
+
+    SCENARIOS = (
+        (
+            "CREATE TABLE cli_budgets (budget_cents INTEGER)",
+            "INSERT INTO cli_budgets VALUES (100000000001)",
+            "money_amount_out_of_range",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_thresholds (ppm_threshold_min INTEGER)",
+            "INSERT INTO cli_thresholds VALUES (0)",
+            "minute_ceiling_out_of_range",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_tanks (capacity_milli_litres INTEGER)",
+            "INSERT INTO cli_tanks VALUES (0)",
+            "scaled_amount_out_of_range",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_requests (seats_requested INTEGER)",
+            "INSERT INTO cli_requests VALUES (1)",
+            "minimum_out_of_range",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_plans (target_measure TEXT)",
+            "INSERT INTO cli_plans VALUES (' ppm')",
+            "padded_target_measure",
+            "target_measure",
+        ),
+    )
+
+    def test_diagnostics_cli_states_concentration_shares(self) -> None:
+        status, summary = self.diagnostics_summary(
+            "CREATE TABLE cli_concentration (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO cli_concentration VALUES (' TKT-1', ' '), ('TKT-2', ' ')",
+        )
+        self.assertEqual(status, 1)
+        self.assertEqual(summary["second_worst_family_share_percent"], 33.3)
+        self.assertEqual(summary["worst_family_margin_share_percent"], 33.3)
+        self.assertEqual(summary["worst_two_families_share_percent"], 100.0)
+
+
 if __name__ == "__main__":
     unittest.main()
