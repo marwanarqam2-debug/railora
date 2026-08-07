@@ -140,3 +140,198 @@ class RegimeTenthsTests(ScratchCase):
             "regime_tenths_out_of_range",
             "tenths_out_of_range",
         )
+
+
+class MinuteCeilingTests(ScratchCase):
+    def test_minutes_zero_or_past_their_ceilings_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_restrictions_wild (expires_min INTEGER, duration_min INTEGER)",
+            "INSERT INTO scratch_restrictions_wild VALUES (2880, 40), (900, 0), (2879, 1440)",
+            "minute_ceiling_out_of_range",
+            {"expires_min": 1, "duration_min": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_attributed_and_threshold_minutes_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_attributions_wild (minutes INTEGER, ppm_threshold_min INTEGER)",
+            "INSERT INTO scratch_attributions_wild VALUES (1441, 5), (40, 61), (0, 0)",
+            "minute_ceiling_out_of_range",
+            {"minutes": 2, "ppm_threshold_min": 2},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_minutes_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_restrictions_stated (expires_min INTEGER, minutes INTEGER)",
+            "INSERT INTO scratch_restrictions_stated VALUES (0, 1), (2879, 1440), (NULL, NULL)",
+            "minute_ceiling_out_of_range",
+        )
+
+    def test_negative_duration_stays_with_minutes(self) -> None:
+        self.left_to(
+            "CREATE TABLE scratch_reverse_drill (duration_min INTEGER)",
+            "INSERT INTO scratch_reverse_drill VALUES (-5)",
+            "minute_ceiling_out_of_range",
+            "negative_minutes",
+        )
+
+    def test_negative_bare_minutes_stays_with_minutes(self) -> None:
+        self.left_to(
+            "CREATE TABLE scratch_reverse_attribution (minutes INTEGER)",
+            "INSERT INTO scratch_reverse_attribution VALUES (-5)",
+            "minute_ceiling_out_of_range",
+            "negative_minutes",
+        )
+
+
+class TreatmentIntervalTests(ScratchCase):
+    def test_intervals_zero_or_past_the_ceiling_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_treatments_wild (treatment_interval_days INTEGER)",
+            "INSERT INTO scratch_treatments_wild VALUES (91), (0), (90)",
+            "treatment_interval_out_of_range",
+            {"treatment_interval_days": 2},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_intervals_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_treatments_stated (treatment_interval_days INTEGER)",
+            "INSERT INTO scratch_treatments_stated VALUES (1), (90), (NULL)",
+            "treatment_interval_out_of_range",
+        )
+
+    def test_negative_interval_stays_with_measure(self) -> None:
+        self.left_to(
+            "CREATE TABLE scratch_reverse_treatment (treatment_interval_days INTEGER)",
+            "INSERT INTO scratch_reverse_treatment VALUES (-5)",
+            "treatment_interval_out_of_range",
+            "negative_measure",
+        )
+
+
+class VolumeTests(ScratchCase):
+    def test_volume_past_the_ceiling_warns(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_wagons_big (volume_litres INTEGER)",
+            "INSERT INTO scratch_wagons_big VALUES (10000001), (10000000), (0)",
+            "volume_out_of_range",
+            {"volume_litres": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_volumes_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_wagons_stated (volume_litres INTEGER)",
+            "INSERT INTO scratch_wagons_stated VALUES (0), (10000000), (NULL)",
+            "volume_out_of_range",
+        )
+
+    def test_negative_volume_stays_with_measure(self) -> None:
+        self.left_to(
+            "CREATE TABLE scratch_reverse_wagon (volume_litres INTEGER)",
+            "INSERT INTO scratch_reverse_wagon VALUES (-5)",
+            "volume_out_of_range",
+            "negative_measure",
+        )
+
+
+class ScaledAmountTests(ScratchCase):
+    def test_energy_totals_past_their_ceilings_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_meters_wild "
+            "(cumulative_milli_kwh INTEGER, quantity_milli INTEGER)",
+            "INSERT INTO scratch_meters_wild VALUES (1000000000001, 40), "
+            "(900, 1000000001), (1000000000000, 1000000000)",
+            "scaled_amount_out_of_range",
+            {"cumulative_milli_kwh": 1, "quantity_milli": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_fuel_amounts_zero_or_past_the_ceiling_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_tanks_wild "
+            "(capacity_milli_litres INTEGER, reorder_milli_litres INTEGER)",
+            "INSERT INTO scratch_tanks_wild VALUES (0, 40), (900, 100000000001), (100000000000, 0)",
+            "scaled_amount_out_of_range",
+            {"capacity_milli_litres": 1, "reorder_milli_litres": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_scaled_amounts_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_meters_stated "
+            "(cumulative_milli_kwh INTEGER, capacity_milli_litres INTEGER)",
+            "INSERT INTO scratch_meters_stated VALUES (0, 1), "
+            "(1000000000000, 100000000000), (NULL, NULL)",
+            "scaled_amount_out_of_range",
+        )
+
+    def test_negative_energy_stays_with_scaled_measure(self) -> None:
+        self.left_to(
+            "CREATE TABLE scratch_reverse_meter (cumulative_milli_kwh INTEGER)",
+            "INSERT INTO scratch_reverse_meter VALUES (-5)",
+            "scaled_amount_out_of_range",
+            "negative_scaled_measure",
+        )
+
+    def test_negative_quantity_stays_with_quantity(self) -> None:
+        self.left_to(
+            "CREATE TABLE scratch_reverse_quantity (quantity_milli INTEGER)",
+            "INSERT INTO scratch_reverse_quantity VALUES (-5)",
+            "scaled_amount_out_of_range",
+            "negative_quantity",
+        )
+
+
+class MinimumTests(ScratchCase):
+    def test_amounts_below_their_minima_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_requests_small (seats_requested INTEGER, life_days INTEGER)",
+            "INSERT INTO scratch_requests_small VALUES (1, 40), (2, 0), (4, 365)",
+            "minimum_out_of_range",
+            {"seats_requested": 1, "life_days": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_zero_movements_and_awards_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_movements_small "
+            "(quantity_kg INTEGER, expected_milli INTEGER, points INTEGER)",
+            "INSERT INTO scratch_movements_small VALUES (0, 40, 5), (900, 0, 0)",
+            "minimum_out_of_range",
+            {"quantity_kg": 1, "expected_milli": 1, "points": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_minima_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_requests_stated (seats_requested INTEGER, points INTEGER)",
+            "INSERT INTO scratch_requests_stated VALUES (2, 1), (40, 100), (NULL, NULL)",
+            "minimum_out_of_range",
+        )
+
+    def test_negative_life_stays_with_measure(self) -> None:
+        self.left_to(
+            "CREATE TABLE scratch_reverse_component (life_days INTEGER)",
+            "INSERT INTO scratch_reverse_component VALUES (-5)",
+            "minimum_out_of_range",
+            "negative_measure",
+        )
+
+    def test_negative_points_stays_with_measure(self) -> None:
+        self.left_to(
+            "CREATE TABLE scratch_reverse_award (points INTEGER)",
+            "INSERT INTO scratch_reverse_award VALUES (-5)",
+            "minimum_out_of_range",
+            "negative_measure",
+        )
