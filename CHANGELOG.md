@@ -6,6 +6,32 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.95.0] - 2023-12-27
+
+### Added
+- Ten amount coherence families in `data_quality_amounts`: money
+  amounts past 100000000000 cents, appraisal tenths past 100000,
+  regime tenths past their ceilings, minute amounts of zero where
+  forbidden or past their ceilings, treatment intervals of zero
+  or past 90 days, wagon volumes past 10000000 litres, scaled
+  energy and fuel amounts past their ceilings, amounts below
+  their declared minima, and blank (warning) / padded (error)
+  target measures, each with catalogue descriptions and
+  severity-table entries.
+- Diagnostics coherence summary runner-up share, worst-family
+  margin share and worst-two-families share beside the runner-up
+  family and margin counts.
+- Amount scratch, contract, catalogue-depth, CLI dispatch and
+  metrics-gauge suites; diagnostics concentration-share suites.
+
+### Changed
+- Bare `minutes` joins the negative-minutes family and bare
+  `points` the negative-measure family, closing the negative
+  side of the new minute-ceiling and minimum families.
+- Diagnostics CLI assertions and leaf catalogue-depth suites
+  stated once as tables instead of restated per leaf.
+
+
 ## [0.94.0] - 2023-12-27
 
 ### Added
