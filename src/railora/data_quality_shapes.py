@@ -14,6 +14,7 @@ other coherence family.
 
 from __future__ import annotations
 
+from railora import data_quality_amounts as amounts
 from railora import data_quality_bounds as bounds
 from railora import data_quality_core as core
 from railora import data_quality_counts as counts
@@ -460,4 +461,5 @@ SHAPE_FAMILIES = (
     *readings.READING_FAMILIES,
     *gauges.GAUGE_FAMILIES,
     *counts.COUNT_FAMILIES,
+    *amounts.AMOUNT_FAMILIES,
 )

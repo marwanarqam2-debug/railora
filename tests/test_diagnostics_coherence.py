@@ -34,6 +34,12 @@ class SummaryCase(ServiceTestCase):
         self.store.execute(rows)
         return self.summary()
 
+    def scratch_bundle_parts(self, ddl: str, rows: str):  # type: ignore[no-untyped-def]
+        """One scratch register judged, summary and catalogue read."""
+        self.store.execute(ddl)
+        self.store.execute(rows)
+        return self.bundle_parts()
+
 
 class CoherenceSummaryTests(SummaryCase):
     def test_clean_bundle_states_every_family_clean(self) -> None:
@@ -130,9 +136,10 @@ class CleanFamilySplitTests(SummaryCase):
         self.assertEqual(clean["families_with_findings"], 0)
 
     def test_dirty_error_family_leaves_the_clean_count(self) -> None:
-        self.store.execute("CREATE TABLE scratch_flags_diag (step_free INTEGER)")
-        self.store.execute("INSERT INTO scratch_flags_diag VALUES (2)")
-        mixed, catalogue = self.bundle_parts()
+        mixed, catalogue = self.scratch_bundle_parts(
+            "CREATE TABLE scratch_flags_diag (step_free INTEGER)",
+            "INSERT INTO scratch_flags_diag VALUES (2)",
+        )
         self.assertEqual(
             int(mixed["clean_error_families"]),  # type: ignore[arg-type]
             int(catalogue["error_families"]) - 1,  # type: ignore[arg-type]
@@ -141,9 +148,10 @@ class CleanFamilySplitTests(SummaryCase):
         self.assertEqual(mixed["worst_error_family"], "invalid_boolean")
 
     def test_clean_and_dirty_splits_add_up(self) -> None:
-        self.store.execute("CREATE TABLE scratch_mix_diag (note TEXT, valid INTEGER)")
-        self.store.execute("INSERT INTO scratch_mix_diag VALUES (' ', 7)")
-        summary, _catalogue = self.bundle_parts()
+        summary, _catalogue = self.scratch_bundle_parts(
+            "CREATE TABLE scratch_mix_diag (note TEXT, valid INTEGER)",
+            "INSERT INTO scratch_mix_diag VALUES (' ', 7)",
+        )
         self.assertEqual(
             int(summary["clean_families"])  # type: ignore[arg-type]
             + int(summary["families_with_findings"]),  # type: ignore[arg-type]
@@ -346,11 +354,10 @@ class SeverityFamilyShareTests(SummaryCase):
         self.assertEqual(spread["dirty_warning_family_share_percent"], 0.0)
 
     def test_severity_shares_add_to_the_dirty_and_clean_shares(self) -> None:
-        self.store.execute(
-            "CREATE TABLE scratch_severity_shares (ticket_reference TEXT, note TEXT)"
+        spread = self.scratch_summary(
+            "CREATE TABLE scratch_severity_shares (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO scratch_severity_shares VALUES (' TKT-1', ' ')",
         )
-        self.store.execute("INSERT INTO scratch_severity_shares VALUES (' TKT-1', ' ')")
-        spread = self.summary()
         dirty = float(spread["dirty_error_family_share_percent"]) + float(  # type: ignore[arg-type]
             spread["dirty_warning_family_share_percent"]  # type: ignore[arg-type]
         )
@@ -386,11 +393,10 @@ class SeverityCatalogueShareTests(SummaryCase):
         self.assertEqual(spread["clean_warning_catalogue_share_percent"], 100.0)
 
     def test_catalogue_shares_add_to_the_whole_per_severity(self) -> None:
-        self.store.execute(
-            "CREATE TABLE scratch_catalogue_shares (ticket_reference TEXT, note TEXT)"
+        spread = self.scratch_summary(
+            "CREATE TABLE scratch_catalogue_shares (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO scratch_catalogue_shares VALUES (' TKT-1', ' ')",
         )
-        self.store.execute("INSERT INTO scratch_catalogue_shares VALUES (' TKT-1', ' ')")
-        spread = self.summary()
         for severity in ("error", "warning"):
             total = float(spread[f"dirty_{severity}_catalogue_share_percent"]) + float(  # type: ignore[arg-type]
                 spread[f"clean_{severity}_catalogue_share_percent"]  # type: ignore[arg-type]
@@ -491,3 +497,44 @@ class RunnerUpMarginTests(SummaryCase):
         self.assertEqual(rout["second_worst_family"], "padded_linked_reference")
         self.assertEqual(rout["second_worst_family_issues"], 1)
         self.assertEqual(rout["worst_family_margin_issues"], 2)
+
+
+class RunnerUpShareTests(SummaryCase):
+    """Runner-up, margin and worst-two shares of the whole."""
+
+    def test_clean_bundle_states_zero_concentration_shares(self) -> None:
+        clean = self.summary()
+        self.assertEqual(clean["second_worst_family_share_percent"], 0.0)
+        self.assertEqual(clean["worst_family_margin_share_percent"], 0.0)
+        self.assertEqual(clean["worst_two_families_share_percent"], 0.0)
+
+    def test_single_dirty_family_carries_the_whole_share(self) -> None:
+        single = self.scratch_summary(
+            "CREATE TABLE scratch_share_single (note TEXT)",
+            "INSERT INTO scratch_share_single VALUES (' '), (' ')",
+        )
+        self.assertEqual(single["second_worst_family_share_percent"], 0.0)
+        self.assertEqual(single["worst_family_margin_share_percent"], 100.0)
+        self.assertEqual(single["worst_two_families_share_percent"], 100.0)
+
+    def test_tied_families_split_the_share_with_no_margin(self) -> None:
+        tied = self.scratch_summary(
+            "CREATE TABLE scratch_share_tied (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO scratch_share_tied VALUES (' TKT-1', ' ')",
+        )
+        self.assertEqual(tied["second_worst_family_share_percent"], 50.0)
+        self.assertEqual(tied["worst_family_margin_share_percent"], 0.0)
+        self.assertEqual(tied["worst_two_families_share_percent"], 100.0)
+
+    def test_dominant_family_margin_share_over_runner_up(self) -> None:
+        rout = self.scratch_summary(
+            "CREATE TABLE scratch_share_rout (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO scratch_share_rout VALUES (' TKT-1', ' '), ('TKT-2', ' '), ('TKT-3', ' ')",
+        )
+        self.assertEqual(rout["second_worst_family_share_percent"], 25.0)
+        self.assertEqual(rout["worst_family_margin_share_percent"], 50.0)
+        self.assertEqual(rout["worst_two_families_share_percent"], 100.0)
+        total = float(rout["worst_family_share_percent"]) + float(  # type: ignore[arg-type]
+            rout["second_worst_family_share_percent"]  # type: ignore[arg-type]
+        )
+        self.assertEqual(total, rout["worst_two_families_share_percent"])

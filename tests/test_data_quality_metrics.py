@@ -95,6 +95,12 @@ class DataQualityMetricsTests(ServiceTestCase):
             {"tally_out_of_range": 1, "padded_phenomenon": 1, "blank_phenomenon": 0},
         ),
         (
+            "amounts",
+            "CREATE TABLE scratch_amount_gauges (budget_cents INTEGER, target_measure TEXT)",
+            "INSERT INTO scratch_amount_gauges VALUES (100000000001, ' ppm'), (900, 'ppm')",
+            {"money_amount_out_of_range": 1, "padded_target_measure": 1, "blank_target_measure": 0},
+        ),
+        (
             "counts",
             "CREATE TABLE scratch_count_gauges (capacity INTEGER, scenario TEXT)",
             "INSERT INTO scratch_count_gauges VALUES (1000001, ' fog'), (900, 'rain')",

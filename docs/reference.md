@@ -333,6 +333,29 @@ states the runner-up family and the worst family's
 margin over it, so a tie between two damaged shapes
 is told apart from one shape carrying the bundle.
 
+Amount families judge stated amounts past the top
+their column declares: capital or maintenance money
+past 100000000000 cents, an appraisal ratio past
+100000 tenths, a regime cap past its ceiling, a minute
+amount of zero where forbidden or past its ceiling
+(an expiry on the two-day clock, a duration, a
+punctuality threshold), a treatment interval of zero
+or past 90 days, a wagon volume past 10000000 litres,
+a scaled energy or fuel amount past its ceiling, an
+amount below its declared minimum (a group request
+under two seats, a zero life or award) and a blank
+target measure are warnings, while a target measure
+padded away from its CHECK vocabulary (right_time,
+ppm, cancellations, mean_delay) is an error. The
+negative side of each amount stays with the money,
+minute, measure, tenths or scaled family that already
+claims the column, bare `minutes` and `points`
+included. The coherence summary also states the
+runner-up family's share, the worst family's margin
+share and the two worst families together, so a bundle
+two shapes carry between them is told apart from one
+spread over the whole catalogue.
+
 The full family catalogue, in report order. Errors make the
 answer partial; warnings never do.
 
@@ -477,6 +500,16 @@ answer partial; warnings never do.
 | `allowance_out_of_range` | warning | path/leg allowances past 120 ceiling |
 | `blank_scenario` | warning | scenario blank but present |
 | `padded_scenario` | error | scenario padded with whitespace |
+| `money_amount_out_of_range` | warning | money past 100000000000 cents |
+| `appraisal_tenths_out_of_range` | warning | appraisal tenths past 100000 |
+| `regime_tenths_out_of_range` | warning | regime tenths past their ceiling |
+| `minute_ceiling_out_of_range` | warning | minutes zero or past their ceiling |
+| `treatment_interval_out_of_range` | warning | treatment interval zero or past 90 |
+| `volume_out_of_range` | warning | wagon volume past 10000000 litres |
+| `scaled_amount_out_of_range` | warning | scaled amounts past their ceiling |
+| `minimum_out_of_range` | warning | amounts below their declared minimum |
+| `blank_target_measure` | warning | target measure blank but present |
+| `padded_target_measure` | error | target measure padded with whitespace |
 | `foreign_key` | error | SQLite foreign-key violations |
 
 Every family is stated in `by_check` even at zero, and every
@@ -501,7 +534,10 @@ worst family's severity (`total_issues`,
 `worst_family_severity`) beside its name, and the
 runner-up family with the worst family's margin over
 it (`second_worst_family`, `second_worst_family_issues`,
-`worst_family_margin_issues`). The summary counts (`errors`, `warnings`, `issues`)
+`worst_family_margin_issues`), and their shares of
+the whole (`second_worst_family_share_percent`,
+`worst_family_margin_share_percent`,
+`worst_two_families_share_percent`). The summary counts (`errors`, `warnings`, `issues`)
 always describe the whole database, whatever `--check`,
 `--table` or `--min-severity` narrowed the findings list to,
 and `partial` follows the error total alone.

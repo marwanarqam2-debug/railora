@@ -87,6 +87,15 @@ class DispatchCase(ServiceTestCase):
         assert isinstance(summary, dict)
         return status, summary
 
+    def assert_diagnostics(
+        self, ddl: str, rows: str, status: int, fields: dict[str, object]
+    ) -> None:
+        """One scratch bundle's summary fields, stated as a table."""
+        actual, summary = self.diagnostics_summary(ddl, rows)
+        self.assertEqual(actual, status)
+        for field, expected in fields.items():
+            self.assertEqual(summary[field], expected, field)
+
     # Each leaf suite states its dispatch scenarios as a
     # table; the judging test is stated once here, so a
     # new leaf adds rows, not a restated method.
@@ -146,14 +155,16 @@ class ShapeFamilyCliTests(DispatchCase):
         self.assertEqual((status, id_columns), (1, ["entity_id"]))
 
     def test_diagnostics_cli_states_the_severity_split(self) -> None:
-        status, summary = self.diagnostics_summary(
+        self.assert_diagnostics(
             "CREATE TABLE cli_bundle_notes (note TEXT, owner TEXT)",
             "INSERT INTO cli_bundle_notes VALUES (' ', ' ')",
+            0,
+            {
+                "error_families_with_findings": 0,
+                "warning_families_with_findings": 2,
+                "worst_error_family": None,
+            },
         )
-        self.assertEqual(status, 0)
-        self.assertEqual(summary["error_families_with_findings"], 0)
-        self.assertEqual(summary["warning_families_with_findings"], 2)
-        self.assertIsNone(summary["worst_error_family"])
 
 
 class EnumAndContactDispatchTests(DispatchCase):
@@ -173,13 +184,12 @@ class EnumAndContactDispatchTests(DispatchCase):
     )
 
     def test_diagnostics_cli_states_the_worst_warning(self) -> None:
-        status, summary = self.diagnostics_summary(
+        self.assert_diagnostics(
             "CREATE TABLE cli_warn_notes (note TEXT)",
             "INSERT INTO cli_warn_notes VALUES (' '), (' ')",
+            0,
+            {"worst_warning_family": "blank_annotation", "worst_warning_family_issues": 2},
         )
-        self.assertEqual(status, 0)
-        self.assertEqual(summary["worst_warning_family"], "blank_annotation")
-        self.assertEqual(summary["worst_warning_family_issues"], 2)
 
 
 class FormFamilyDispatchTests(DispatchCase):
@@ -240,12 +250,12 @@ class LinkFamilyDispatchTests(DispatchCase):
     )
 
     def test_diagnostics_cli_states_the_error_issue_share(self) -> None:
-        self.store.execute("CREATE TABLE cli_share (ticket_reference TEXT, note TEXT)")
-        self.store.execute("INSERT INTO cli_share VALUES (' TKT-1', ' '), ('TKT-2', ' ')")
-        status, payload = self.run_cli("diagnostics")
-        share = payload["coherence_summary"]
-        assert isinstance(share, dict)
-        self.assertEqual((status, share["error_issue_share_percent"]), (1, 33.3))
+        self.assert_diagnostics(
+            "CREATE TABLE cli_share (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO cli_share VALUES (' TKT-1', ' '), ('TKT-2', ' ')",
+            1,
+            {"error_issue_share_percent": 33.3},
+        )
 
 
 class DeclaredFamilyDispatchTests(DispatchCase):
@@ -273,12 +283,12 @@ class DeclaredFamilyDispatchTests(DispatchCase):
     )
 
     def test_diagnostics_cli_states_the_warning_issue_share(self) -> None:
-        self.store.execute("CREATE TABLE cli_warn_share (ticket_reference TEXT, note TEXT)")
-        self.store.execute("INSERT INTO cli_warn_share VALUES (' TKT-1', ' '), ('TKT-2', ' ')")
-        status, payload = self.run_cli("diagnostics")
-        summary = payload["coherence_summary"]
-        assert isinstance(summary, dict)
-        self.assertEqual((status, summary["warning_issue_share_percent"]), (1, 66.7))
+        self.assert_diagnostics(
+            "CREATE TABLE cli_warn_share (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO cli_warn_share VALUES (' TKT-1', ' '), ('TKT-2', ' ')",
+            1,
+            {"warning_issue_share_percent": 66.7},
+        )
 
 
 class BoundsFamilyDispatchTests(DispatchCase):
@@ -415,11 +425,12 @@ class SpansFamilyDispatchTests(DispatchCase):
     )
 
     def test_diagnostics_cli_states_the_worst_family_share(self) -> None:
-        status, summary = self.diagnostics_summary(
+        self.assert_diagnostics(
             "CREATE TABLE cli_concentration (ticket_reference TEXT, note TEXT)",
             "INSERT INTO cli_concentration VALUES (' TKT-1', ' '), ('TKT-2', ' ')",
+            1,
+            {"worst_family_share_percent": 66.7},
         )
-        self.assertEqual((status, summary["worst_family_share_percent"]), (1, 66.7))
 
 
 class RangesFamilyDispatchTests(DispatchCase):
@@ -610,13 +621,15 @@ class ReadingsFamilyDispatchTests(DispatchCase):
     )
 
     def test_diagnostics_cli_states_the_total_shares(self) -> None:
-        status, summary = self.diagnostics_summary(
+        self.assert_diagnostics(
             "CREATE TABLE cli_total_shares (ticket_reference TEXT, note TEXT)",
             "INSERT INTO cli_total_shares VALUES (' TKT-1', ' ')",
+            1,
+            {
+                "worst_error_family_total_share_percent": 50.0,
+                "worst_warning_family_total_share_percent": 50.0,
+            },
         )
-        self.assertEqual(status, 1)
-        self.assertEqual(summary["worst_error_family_total_share_percent"], 50.0)
-        self.assertEqual(summary["worst_warning_family_total_share_percent"], 50.0)
 
 
 class GaugesFamilyDispatchTests(DispatchCase):
@@ -702,13 +715,61 @@ class CountsFamilyDispatchTests(DispatchCase):
     )
 
     def test_diagnostics_cli_states_runner_up_and_margin(self) -> None:
-        status, summary = self.diagnostics_summary(
+        self.assert_diagnostics(
             "CREATE TABLE cli_margins (ticket_reference TEXT, note TEXT)",
             "INSERT INTO cli_margins VALUES (' TKT-1', ' '), ('TKT-2', ' ')",
+            1,
+            {"second_worst_family": "padded_linked_reference", "worst_family_margin_issues": 1},
         )
-        self.assertEqual(status, 1)
-        self.assertEqual(summary["second_worst_family"], "padded_linked_reference")
-        self.assertEqual(summary["worst_family_margin_issues"], 1)
+
+
+class AmountsFamilyDispatchTests(DispatchCase):
+    """Amount families through the parser: partial follows severity."""
+
+    SCENARIOS = (
+        (
+            "CREATE TABLE cli_budgets (budget_cents INTEGER)",
+            "INSERT INTO cli_budgets VALUES (100000000001)",
+            "money_amount_out_of_range",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_thresholds (ppm_threshold_min INTEGER)",
+            "INSERT INTO cli_thresholds VALUES (0)",
+            "minute_ceiling_out_of_range",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_tanks (capacity_milli_litres INTEGER)",
+            "INSERT INTO cli_tanks VALUES (0)",
+            "scaled_amount_out_of_range",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_requests (seats_requested INTEGER)",
+            "INSERT INTO cli_requests VALUES (1)",
+            "minimum_out_of_range",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_plans (target_measure TEXT)",
+            "INSERT INTO cli_plans VALUES (' ppm')",
+            "padded_target_measure",
+            "target_measure",
+        ),
+    )
+
+    def test_diagnostics_cli_states_concentration_shares(self) -> None:
+        self.assert_diagnostics(
+            "CREATE TABLE cli_concentration (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO cli_concentration VALUES (' TKT-1', ' '), ('TKT-2', ' ')",
+            1,
+            {
+                "second_worst_family_share_percent": 33.3,
+                "worst_family_margin_share_percent": 33.3,
+                "worst_two_families_share_percent": 100.0,
+            },
+        )
 
 
 if __name__ == "__main__":
