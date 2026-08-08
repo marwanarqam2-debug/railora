@@ -327,152 +327,170 @@ class CatalogueDepthCase(RailoraTestCase):
     partial: ClassVar[set[str]] = set()
     described: ClassVar[dict[str, str]] = {}
 
-    def test_families_sit_contiguous_before_the_next_leaf(self) -> None:
+    def assert_families_sit_contiguous(self) -> None:
         assert_families_contiguous(self, self.families, self.following)
 
-    def test_only_the_error_families_make_the_answer_partial(self) -> None:
+    def assert_only_errors_make_partial(self) -> None:
         self.assertEqual(partial_makers(self.families), self.partial)
 
-    def test_descriptions_name_the_bound_they_judge(self) -> None:
+    def assert_descriptions_name_bound(self) -> None:
         stated = descriptions(self.families)
         for family, bound in self.described.items():
             self.assertIn(bound, stated[family], family)
 
 
-class BoundsCatalogueDepthTests(CatalogueDepthCase):
+# Each leaf depth suite states the same three facts, so the
+# leaves are stated as one table and judged once below.
+LEAF_DEPTH = (
+    (
+        "Bounds",
+        BOUNDS_FAMILIES,
+        "speed_out_of_range",
+        {"padded_area", "padded_verdict"},
+        {
+            "clock_minute_out_of_range": "1439",
+            "signal_aspects_out_of_range": "1 to 6",
+            "padded_actor": "whitespace",
+        },
+    ),
+    (
+        "Limits",
+        LIMITS_FAMILIES,
+        "sight_distance_out_of_range",
+        {"padded_step_free_route"},
+        {
+            "speed_out_of_range": "400",
+            "voltage_out_of_range": "50000",
+            "gauge_out_of_range": "600 to 3000",
+            "headway_out_of_range": "120",
+        },
+    ),
+    (
+        "Spans",
+        SPANS_FAMILIES,
+        "chainage_out_of_range",
+        {"padded_system"},
+        {
+            "sight_distance_out_of_range": "5000",
+            "inspection_interval_out_of_range": "3650",
+            "clearance_out_of_range": "2000 to 10000",
+            "padded_system": "whitespace",
+        },
+    ),
+    (
+        "Ranges",
+        RANGES_FAMILIES,
+        "width_out_of_range",
+        {"padded_condition_grade"},
+        {
+            "chainage_out_of_range": "500000",
+            "advance_days_out_of_range": "365",
+            "padded_condition_grade": "whitespace",
+        },
+    ),
+    (
+        "Extents",
+        EXTENTS_FAMILIES,
+        "service_minute_out_of_range",
+        {"padded_side"},
+        {
+            "width_out_of_range": "1000 to 30000",
+            "distance_out_of_range": "2000000",
+            "life_years_out_of_range": "1 to 150",
+            "padded_side": "whitespace",
+        },
+    ),
+    (
+        "Magnitudes",
+        MAGNITUDE_FAMILIES,
+        "wind_out_of_range",
+        {"padded_required_cert"},
+        {
+            "service_minute_out_of_range": "2879",
+            "closing_minute_out_of_range": "1 to 1440",
+            "weight_out_of_range": "ceiling",
+            "padded_required_cert": "whitespace",
+        },
+    ),
+    (
+        "Readings",
+        READING_FAMILIES,
+        "tally_out_of_range",
+        {"padded_mitigation"},
+        {
+            "temperature_out_of_range": "-600 to 600",
+            "precipitation_out_of_range": "20000",
+            "water_level_out_of_range": "50000",
+            "padded_mitigation": "whitespace",
+        },
+    ),
+    (
+        "Gauges",
+        GAUGE_FAMILIES,
+        "capacity_out_of_range",
+        {"padded_phenomenon"},
+        {
+            "tally_out_of_range": "1000000",
+            "current_out_of_range": "20000",
+            "area_out_of_range": "1 to 100000",
+            "delay_out_of_range": "10000",
+            "measured_value_out_of_range": "100000000",
+            "min_hours_out_of_range": "8760",
+            "rank_out_of_range": "20",
+            "padded_phenomenon": "whitespace",
+        },
+    ),
+    (
+        "Counts",
+        COUNT_FAMILIES,
+        "money_amount_out_of_range",
+        {"padded_scenario"},
+        {
+            "capacity_out_of_range": "1000000",
+            "expected_tickets_out_of_range": "10000000",
+            "survey_count_out_of_range": "1000000",
+            "metre_out_of_range": "500000",
+            "freeze_days_out_of_range": "1 to 90",
+            "consumption_out_of_range": "1 to 1000000",
+            "allowance_out_of_range": "120",
+            "padded_scenario": "whitespace",
+        },
+    ),
+    (
+        "Amounts",
+        AMOUNT_FAMILIES,
+        "foreign_key",
+        {"padded_target_measure"},
+        {
+            "money_amount_out_of_range": "100000000000",
+            "appraisal_tenths_out_of_range": "100000",
+            "minute_ceiling_out_of_range": "ceiling",
+            "treatment_interval_out_of_range": "90",
+            "volume_out_of_range": "10000000",
+            "minimum_out_of_range": "minimum",
+            "padded_target_measure": "whitespace",
+        },
+    ),
+)
+
+
+class LeafCatalogueDepthTests(CatalogueDepthCase):
+    """Every leaf tuple stated in the catalogue, in order."""
+
     __test__ = True
-    families = BOUNDS_FAMILIES
-    following = "speed_out_of_range"
-    partial: ClassVar[set[str]] = {"padded_area", "padded_verdict"}
-    described: ClassVar[dict[str, str]] = {
-        "clock_minute_out_of_range": "1439",
-        "signal_aspects_out_of_range": "1 to 6",
-        "padded_actor": "whitespace",
-    }
 
+    def judge(self, check: str) -> None:
+        for name, families, following, partial, described in LEAF_DEPTH:
+            with self.subTest(leaf=name):
+                self.families, self.following = families, following
+                self.partial, self.described = partial, described
+                getattr(self, check)()
 
-class LimitsCatalogueDepthTests(CatalogueDepthCase):
-    __test__ = True
-    families = LIMITS_FAMILIES
-    following = "sight_distance_out_of_range"
-    partial: ClassVar[set[str]] = {"padded_step_free_route"}
-    described: ClassVar[dict[str, str]] = {
-        "speed_out_of_range": "400",
-        "voltage_out_of_range": "50000",
-        "gauge_out_of_range": "600 to 3000",
-        "headway_out_of_range": "120",
-    }
+    def test_leaf_families_sit_contiguous(self) -> None:
+        self.judge("assert_families_sit_contiguous")
 
+    def test_leaf_partial_makers_are_the_errors(self) -> None:
+        self.judge("assert_only_errors_make_partial")
 
-class SpansCatalogueDepthTests(CatalogueDepthCase):
-    __test__ = True
-    families = SPANS_FAMILIES
-    following = "chainage_out_of_range"
-    partial: ClassVar[set[str]] = {"padded_system"}
-    described: ClassVar[dict[str, str]] = {
-        "sight_distance_out_of_range": "5000",
-        "inspection_interval_out_of_range": "3650",
-        "clearance_out_of_range": "2000 to 10000",
-        "padded_system": "whitespace",
-    }
-
-
-class RangesCatalogueDepthTests(CatalogueDepthCase):
-    __test__ = True
-    families = RANGES_FAMILIES
-    following = "width_out_of_range"
-    partial: ClassVar[set[str]] = {"padded_condition_grade"}
-    described: ClassVar[dict[str, str]] = {
-        "chainage_out_of_range": "500000",
-        "advance_days_out_of_range": "365",
-        "padded_condition_grade": "whitespace",
-    }
-
-
-class ExtentsCatalogueDepthTests(CatalogueDepthCase):
-    __test__ = True
-    families = EXTENTS_FAMILIES
-    following = "service_minute_out_of_range"
-    partial: ClassVar[set[str]] = {"padded_side"}
-    described: ClassVar[dict[str, str]] = {
-        "width_out_of_range": "1000 to 30000",
-        "distance_out_of_range": "2000000",
-        "life_years_out_of_range": "1 to 150",
-        "padded_side": "whitespace",
-    }
-
-
-class MagnitudesCatalogueDepthTests(CatalogueDepthCase):
-    __test__ = True
-    families = MAGNITUDE_FAMILIES
-    following = "wind_out_of_range"
-    partial: ClassVar[set[str]] = {"padded_required_cert"}
-    described: ClassVar[dict[str, str]] = {
-        "service_minute_out_of_range": "2879",
-        "closing_minute_out_of_range": "1 to 1440",
-        "weight_out_of_range": "ceiling",
-        "padded_required_cert": "whitespace",
-    }
-
-
-class ReadingsCatalogueDepthTests(CatalogueDepthCase):
-    __test__ = True
-    families = READING_FAMILIES
-    following = "tally_out_of_range"
-    partial: ClassVar[set[str]] = {"padded_mitigation"}
-    described: ClassVar[dict[str, str]] = {
-        "temperature_out_of_range": "-600 to 600",
-        "precipitation_out_of_range": "20000",
-        "water_level_out_of_range": "50000",
-        "padded_mitigation": "whitespace",
-    }
-
-
-class GaugesCatalogueDepthTests(CatalogueDepthCase):
-    __test__ = True
-    families = GAUGE_FAMILIES
-    following = "capacity_out_of_range"
-    partial: ClassVar[set[str]] = {"padded_phenomenon"}
-    described: ClassVar[dict[str, str]] = {
-        "tally_out_of_range": "1000000",
-        "current_out_of_range": "20000",
-        "area_out_of_range": "1 to 100000",
-        "delay_out_of_range": "10000",
-        "measured_value_out_of_range": "100000000",
-        "min_hours_out_of_range": "8760",
-        "rank_out_of_range": "20",
-        "padded_phenomenon": "whitespace",
-    }
-
-
-class CountsCatalogueDepthTests(CatalogueDepthCase):
-    __test__ = True
-    families = COUNT_FAMILIES
-    following = "money_amount_out_of_range"
-    partial: ClassVar[set[str]] = {"padded_scenario"}
-    described: ClassVar[dict[str, str]] = {
-        "capacity_out_of_range": "1000000",
-        "expected_tickets_out_of_range": "10000000",
-        "survey_count_out_of_range": "1000000",
-        "metre_out_of_range": "500000",
-        "freeze_days_out_of_range": "1 to 90",
-        "consumption_out_of_range": "1 to 1000000",
-        "allowance_out_of_range": "120",
-        "padded_scenario": "whitespace",
-    }
-
-
-class AmountsCatalogueDepthTests(CatalogueDepthCase):
-    __test__ = True
-    families = AMOUNT_FAMILIES
-    following = "foreign_key"
-    partial: ClassVar[set[str]] = {"padded_target_measure"}
-    described: ClassVar[dict[str, str]] = {
-        "money_amount_out_of_range": "100000000000",
-        "appraisal_tenths_out_of_range": "100000",
-        "minute_ceiling_out_of_range": "ceiling",
-        "treatment_interval_out_of_range": "90",
-        "volume_out_of_range": "10000000",
-        "minimum_out_of_range": "minimum",
-        "padded_target_measure": "whitespace",
-    }
+    def test_leaf_descriptions_name_the_bound(self) -> None:
+        self.judge("assert_descriptions_name_bound")
