@@ -27,6 +27,7 @@ from railora import data_quality_links as links
 from railora import data_quality_magnitudes as magnitudes
 from railora import data_quality_ranges as ranges
 from railora import data_quality_readings as readings
+from railora import data_quality_residuals as residuals
 from railora import data_quality_spans as spans
 from railora import data_quality_spellings as spellings
 from railora import values
@@ -470,4 +471,5 @@ SHAPE_FAMILIES = (
     *gauges.GAUGE_FAMILIES,
     *counts.COUNT_FAMILIES,
     *amounts.AMOUNT_FAMILIES,
+    *residuals.RESIDUAL_FAMILIES,
 )

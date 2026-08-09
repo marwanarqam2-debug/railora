@@ -257,6 +257,11 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "minimum_out_of_range": "warning",
         "blank_target_measure": "warning",
         "padded_target_measure": "error",
+        "adjustment_bp_out_of_range": "warning",
+        "early_delay_out_of_range": "warning",
+        "early_mean_delay_out_of_range": "warning",
+        "compensation_percent_out_of_range": "warning",
+        "positive_amount_out_of_range": "warning",
         "foreign_key": "error",
     }
 
@@ -459,7 +464,7 @@ LEAF_DEPTH = (
     (
         "Amounts",
         AMOUNT_FAMILIES,
-        "foreign_key",
+        "adjustment_bp_out_of_range",
         {"padded_target_measure"},
         {
             "money_amount_out_of_range": "100000000000",
