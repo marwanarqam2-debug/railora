@@ -104,11 +104,17 @@ class DataQualityTests(ServiceTestCase):
             column
             for _table, cols in data_quality._schema(self.store).items()
             for column in cols
-            if column.endswith("_cents")
+            if "_cents" in column
             and any(token in column for token in data_quality.NEVER_NEGATIVE_TOKENS)
         ]
         self.assertNotIn("amount_cents", columns)
+        self.assertNotIn("refund_cents", columns)
         self.assertIn("price_cents", columns)
+        # The per-unit and monthly spellings are magnitudes
+        # too, though neither ends in the cents suffix.
+        self.assertIn("rate_cents_per_kg", columns)
+        self.assertIn("rent_cents_monthly", columns)
+        self.assertIn("demurrage_cents", columns)
 
 
 class DataQualityReferenceTests(ServiceTestCase):

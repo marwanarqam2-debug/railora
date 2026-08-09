@@ -70,8 +70,11 @@ __all__ = [
 # Money columns whose name declares a magnitude, not a signed
 # balance: a price, fee, cost, budget, limit, deposit, fare or
 # value below zero is never a legitimate amount, whatever register
-# holds it. Signed columns (amount_cents, balance-style totals,
-# refund/extension adjustments) are deliberately not matched.
+# holds it, and the same holds for the per-unit, per-year and
+# monthly spellings (rate_cents_per_kg, rent_cents_monthly) the
+# cents suffix alone does not end. Signed columns (amount_cents,
+# actual_cents, class_change_cents, refund_cents, total_cents)
+# carry no token below and are deliberately not matched.
 NEVER_NEGATIVE_TOKENS = (
     "price",
     "fee",
@@ -96,6 +99,16 @@ NEVER_NEGATIVE_TOKENS = (
     "disposal",
     "annual_benefit",
     "bonus",
+    "demurrage",
+    "extension",
+    "failure",
+    "handling",
+    "inspection",
+    "maintenance",
+    "outcome_amount",
+    "parts",
+    "rate",
+    "rent",
 )
 
 
@@ -125,7 +138,7 @@ def negative_money_checks(store: Store, schema: dict[str, list[str]]) -> list[va
         (table, column, f'"{column}" < 0')
         for table, columns in schema.items()
         for column in columns
-        if column.endswith("_cents") and any(token in column for token in NEVER_NEGATIVE_TOKENS)
+        if "_cents" in column and any(token in column for token in NEVER_NEGATIVE_TOKENS)
     ]
     return core._count_family(store, specs)
 

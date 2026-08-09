@@ -161,14 +161,18 @@ def sequence_checks(store: Store, schema: dict[str, list[str]]) -> list[values.R
 
 
 # Tenths are scaled measures: punctuality in tenths of a
-# percent, mean delay in tenths of a minute, a benefit-cost
-# ratio in tenths. Temperature tenths are the signed exception
-# -- a frost threshold below zero is the whole point of the
-# column -- so they are excluded by prefix, as the signed
-# minute and basis-point columns are excluded by name in the
-# families beside this one. Punctuality shares are bounded
-# above as well: 1000 tenths is the whole service on time.
+# percent, a benefit-cost ratio in tenths. Temperature
+# tenths are a signed exception -- a frost threshold below
+# zero is the whole point of the column -- so they are
+# excluded by prefix, and mean delay in tenths of a minute
+# is signed the same way (early is a fact, CHECKed to
+# -7200), so it is excluded by name, as the signed minute
+# and basis-point columns are in the families beside this
+# one; the residual families judge how early is too early.
+# Punctuality shares are bounded above as well: 1000
+# tenths is the whole service on time.
 SIGNED_TENTHS_PREFIX = "temp_"
+SIGNED_TENTHS_COLUMNS = ("mean_delay_tenths",)
 WHOLE_SHARE_TENTHS = (
     "ppm_tenths",
     "right_time_tenths",
@@ -178,7 +182,11 @@ WHOLE_SHARE_TENTHS = (
 
 
 def _is_scaled_tenths(column: str) -> bool:
-    return column.endswith("_tenths") and not column.startswith(SIGNED_TENTHS_PREFIX)
+    return (
+        column.endswith("_tenths")
+        and not column.startswith(SIGNED_TENTHS_PREFIX)
+        and column not in SIGNED_TENTHS_COLUMNS
+    )
 
 
 def _tenths_bound(column: str) -> str:
