@@ -178,6 +178,11 @@ FAMILY_DESCRIPTIONS = {
     "early_mean_delay_out_of_range": "mean delays earlier than the declared -7200 tenth floor",
     "compensation_percent_out_of_range": "compensation percents outside the 25, 50, 100 tiers",
     "positive_amount_out_of_range": "rates, prices, values, rents or lives stated as zero",
+    "blank_vocabulary_spelling": "cause, damage, format or scope columns blank but present",
+    "padded_vocabulary_spelling": "vocabulary spellings padded with whitespace no board matches",
+    "part_exceeds_whole": "parts larger than the whole they are part of",
+    "identical_pair_ends": "origin and destination, requester and authoriser, stated the same",
+    "inverted_deadline_date": "expiry or due dates stated before the day they run from",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

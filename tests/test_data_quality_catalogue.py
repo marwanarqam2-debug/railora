@@ -262,6 +262,11 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "early_mean_delay_out_of_range": "warning",
         "compensation_percent_out_of_range": "warning",
         "positive_amount_out_of_range": "warning",
+        "blank_vocabulary_spelling": "warning",
+        "padded_vocabulary_spelling": "error",
+        "part_exceeds_whole": "warning",
+        "identical_pair_ends": "error",
+        "inverted_deadline_date": "warning",
         "foreign_key": "error",
     }
 
