@@ -229,9 +229,27 @@ def _entry_issues(entry: values.Report) -> int:
     return issues if isinstance(issues, int) else 0
 
 
-def _worst_family(entries: list[values.Report]) -> values.Report | None:
-    """The entry carrying the most issues, or none when clean."""
-    return max(entries, key=_entry_issues, default=None)
+def _ranked(
+    entries: list[values.Report],
+) -> tuple[values.Report | None, values.Report | None, int, int]:
+    """Worst and runner-up entries with their counts, stated once.
+
+    The whole catalogue and each severity queue state the
+    same concentration -- worst, runner-up, margin, the
+    two together -- so the ranking is judged here and
+    each caller states only its field names. A tie
+    states margin zero rather than hiding the second
+    damaged shape behind the first family's name.
+    """
+    ranked = sorted(entries, key=_entry_issues, reverse=True)
+    worst = ranked[0] if ranked else None
+    runner_up = ranked[1] if len(ranked) > 1 else None
+    return (
+        worst,
+        runner_up,
+        _entry_issues(worst) if worst is not None else 0,
+        _entry_issues(runner_up) if runner_up is not None else 0,
+    )
 
 
 def _share_percent(part: int, whole: int) -> float:
@@ -289,7 +307,10 @@ def coherence_summary(quality: values.Report) -> values.Report:
     family's margin over it state whether that dominance
     is a tie or a rout: a margin of zero is two damaged
     shapes sharing the lead, a wide margin is one shape
-    carrying the bundle alone.
+    carrying the bundle alone. The same runner-up,
+    margin and worst-two shares stated per severity say
+    whether one queue's lead is a tie or a rout inside
+    that queue, however the other queue dilutes it.
     """
     by_check = quality["by_check"]
     entries = by_check if isinstance(by_check, list) else []
@@ -302,11 +323,7 @@ def coherence_summary(quality: values.Report) -> values.Report:
         )
         for severity in ("error", "warning")
     }
-    worst = _worst_family(dirty)
-    worst_by_severity = {
-        severity: _worst_family(dirty_entries)
-        for severity, (dirty_entries, _clean_entries) in split.items()
-    }
+    worst, runner_up, worst_issues, runner_up_issues = _ranked(dirty)
     issues_by_severity = {
         severity: sum(_entry_issues(entry) for entry in dirty_entries)
         for severity, (dirty_entries, _clean_entries) in split.items()
@@ -347,25 +364,15 @@ def coherence_summary(quality: values.Report) -> values.Report:
     summary["total_issues"] = total_issues
     summary["worst_family"] = worst["check"] if worst is not None else None
     summary["worst_family_severity"] = worst["severity"] if worst is not None else None
-    summary["worst_family_issues"] = _entry_issues(worst) if worst is not None else 0
+    summary["worst_family_issues"] = worst_issues
     # The concentration as a proportion: the dirty-family
     # share says how widely findings spread, this says how
     # much of the total the single worst family carries, so
     # a probe can tell one damaged shape from a restore
     # without dividing the counts itself.
-    summary["worst_family_share_percent"] = _share_percent(
-        _entry_issues(worst) if worst is not None else 0, total_issues
-    )
-    # The runner-up beside the worst: ranked by the same
-    # issue count, so a tie states margin zero rather
-    # than hiding the second damaged shape behind the
-    # first family's name.
-    ranked = sorted(dirty, key=_entry_issues, reverse=True)
-    runner_up = ranked[1] if len(ranked) > 1 else None
+    summary["worst_family_share_percent"] = _share_percent(worst_issues, total_issues)
     summary["second_worst_family"] = runner_up["check"] if runner_up is not None else None
-    summary["second_worst_family_issues"] = _entry_issues(runner_up) if runner_up is not None else 0
-    worst_issues = _entry_issues(worst) if worst is not None else 0
-    runner_up_issues = _entry_issues(runner_up) if runner_up is not None else 0
+    summary["second_worst_family_issues"] = runner_up_issues
     summary["worst_family_margin_issues"] = worst_issues - runner_up_issues
     summary["second_worst_family_share_percent"] = _share_percent(runner_up_issues, total_issues)
     summary["worst_family_margin_share_percent"] = _share_percent(
@@ -380,24 +387,34 @@ def coherence_summary(quality: values.Report) -> values.Report:
     # within its own queue -- a probe triaging the error
     # queue thresholds on how much of that queue one
     # family carries, not on a share diluted by warnings
-    # -- and that same worst family against the whole
-    # total, so a probe can tell whether one queue's
-    # worst shape is also the bundle's dominant one
-    # without dividing the counts itself.
+    # -- that same worst family against the whole total,
+    # and the queue's runner-up, margin and worst-two
+    # shares, so a tie inside one queue is told apart
+    # from a rout without dividing the counts itself.
     for severity in ("error", "warning"):
-        named = worst_by_severity[severity]
-        worst_issues = _entry_issues(named) if named is not None else 0
+        named, second, worst_issues, second_issues = _ranked(split[severity][0])
+        queue_issues = issues_by_severity[severity]
         summary[f"worst_{severity}_family"] = named["check"] if named is not None else None
         summary[f"worst_{severity}_family_issues"] = worst_issues
-        summary[f"{severity}_issues"] = issues_by_severity[severity]
-        summary[f"{severity}_issue_share_percent"] = _share_percent(
-            issues_by_severity[severity], total_issues
-        )
+        summary[f"{severity}_issues"] = queue_issues
+        summary[f"{severity}_issue_share_percent"] = _share_percent(queue_issues, total_issues)
         summary[f"worst_{severity}_family_share_percent"] = _share_percent(
-            worst_issues, issues_by_severity[severity]
+            worst_issues, queue_issues
         )
         summary[f"worst_{severity}_family_total_share_percent"] = _share_percent(
             worst_issues, total_issues
+        )
+        summary[f"second_worst_{severity}_family"] = second["check"] if second is not None else None
+        summary[f"second_worst_{severity}_family_issues"] = second_issues
+        summary[f"worst_{severity}_margin_issues"] = worst_issues - second_issues
+        summary[f"second_worst_{severity}_family_share_percent"] = _share_percent(
+            second_issues, queue_issues
+        )
+        summary[f"worst_{severity}_margin_share_percent"] = _share_percent(
+            worst_issues - second_issues, queue_issues
+        )
+        summary[f"worst_two_{severity}_families_share_percent"] = _share_percent(
+            worst_issues + second_issues, queue_issues
         )
     return summary
 
