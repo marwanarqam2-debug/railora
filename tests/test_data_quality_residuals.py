@@ -182,3 +182,165 @@ class PositiveAmountTests(ScratchCase):
             "INSERT INTO scratch_prices_stated VALUES (0), (900)",
             "positive_amount_out_of_range",
         )
+
+
+class VocabularySpellingTests(ScratchCase):
+    def test_blank_vocabulary_warns(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_outages_blank (cause TEXT, scope TEXT)",
+            "INSERT INTO scratch_outages_blank VALUES (' ', 'station'), ('fault', ' ')",
+            "blank_vocabulary_spelling",
+            {"cause": 1, "scope": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_blank_hazard_and_format_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_rules_blank (hazard_a TEXT, format TEXT, rating TEXT)",
+            "INSERT INTO scratch_rules_blank VALUES (' ', 'json', 'robust'), ('toxic', ' ', ' ')",
+            "blank_vocabulary_spelling",
+            {"hazard_a": 1, "format": 1, "rating": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_padded_vocabulary_is_an_error(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_outages_padded (cause TEXT, regime TEXT)",
+            "INSERT INTO scratch_outages_padded VALUES (' fault', 'principal'), "
+            "('fault', 'detailed ')",
+            "padded_vocabulary_spelling",
+            {"cause": 1, "regime": 1},
+            "error",
+            partial=True,
+        )
+
+    def test_declared_vocabulary_is_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_outages_named (cause TEXT, load_state TEXT, metric TEXT)",
+            "INSERT INTO scratch_outages_named VALUES ('fault', 'loaded', 'transit_days'), "
+            "(NULL, NULL, NULL)",
+            "padded_vocabulary_spelling",
+        )
+
+    def test_bare_level_is_left_alone(self) -> None:
+        # Level is an integer in one register and a word
+        # in another; neither predicate judges the spelling.
+        self.clean(
+            "CREATE TABLE scratch_levels_stated (level TEXT)",
+            "INSERT INTO scratch_levels_stated VALUES (' watch'), (' '), ('normal')",
+            "blank_vocabulary_spelling",
+        )
+
+
+class PartExceedsWholeTests(ScratchCase):
+    def test_parts_past_their_whole_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_packs_wild (services INTEGER, cancelled INTEGER)",
+            "INSERT INTO scratch_packs_wild VALUES (10, 11), (10, 10), (10, 0)",
+            "part_exceeds_whole",
+            {"services..cancelled": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_remaining_and_reorder_past_the_whole_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_lots_wild (points INTEGER, remaining INTEGER, "
+            "capacity_kg INTEGER, reorder_kg INTEGER)",
+            "INSERT INTO scratch_lots_wild VALUES (10, 11, 100, 40), (10, 5, 100, 101)",
+            "part_exceeds_whole",
+            {"points..remaining": 1, "capacity_kg..reorder_kg": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_parts_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_surveys_stated (checked_count INTEGER, invalid_count INTEGER)",
+            "INSERT INTO scratch_surveys_stated VALUES (10, 10), (10, 0), (NULL, NULL)",
+            "part_exceeds_whole",
+        )
+
+    def test_negative_part_stays_with_tally(self) -> None:
+        self.left_to(
+            "CREATE TABLE scratch_packs_reverse (services INTEGER, cancelled INTEGER)",
+            "INSERT INTO scratch_packs_reverse VALUES (10, -1)",
+            "part_exceeds_whole",
+            "negative_tally",
+        )
+
+
+class IdenticalPairTests(ScratchCase):
+    def test_identical_journey_ends_are_an_error(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_journeys_same (origin_code TEXT, destination_code TEXT)",
+            "INSERT INTO scratch_journeys_same VALUES ('ALP', 'ALP'), ('ALP', 'BET')",
+            "identical_pair_ends",
+            {"origin_code..destination_code": 1},
+            "error",
+            partial=True,
+        )
+
+    def test_identical_people_are_an_error(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_authorisations_same "
+            "(requested_by TEXT, authorised_by TEXT, driver_code TEXT, shunter_code TEXT)",
+            "INSERT INTO scratch_authorisations_same VALUES ('sam', 'sam', 'DR1', 'SH1'), "
+            "('sam', 'jo', 'DR1', 'DR1')",
+            "identical_pair_ends",
+            {"requested_by..authorised_by": 1, "driver_code..shunter_code": 1},
+            "error",
+            partial=True,
+        )
+
+    def test_distinct_and_unset_ends_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_sections_stated (from_code TEXT, to_code TEXT)",
+            "INSERT INTO scratch_sections_stated VALUES ('ALP', 'BET'), (NULL, 'BET'), "
+            "('ALP', NULL)",
+            "identical_pair_ends",
+        )
+
+
+class InvertedDeadlineTests(ScratchCase):
+    def test_expiry_before_issue_warns(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_certificates_wild (issued_on TEXT, expires_on TEXT)",
+            "INSERT INTO scratch_certificates_wild VALUES ('2026-12-02', '2026-12-01'), "
+            "('2026-12-01', '2027-12-01'), ('2026-12-01', '2026-12-01')",
+            "inverted_deadline_date",
+            {"issued_on..expires_on": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_due_before_report_and_inspection_warns(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_defects_wild (reported_on TEXT, remedial_due_on TEXT, "
+            "inspected_on TEXT, next_due_on TEXT)",
+            "INSERT INTO scratch_defects_wild VALUES "
+            "('2026-12-02', '2026-12-01', '2026-12-01', '2027-01-01'), "
+            "('2026-12-01', '2027-01-01', '2026-12-02', '2026-12-01')",
+            "inverted_deadline_date",
+            {"reported_on..remedial_due_on": 1, "inspected_on..next_due_on": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_deadlines_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_plans_stated (starts_on TEXT, due_on TEXT)",
+            "INSERT INTO scratch_plans_stated VALUES ('2026-12-01', '2026-12-01'), "
+            "('2026-12-01', NULL), (NULL, '2026-12-01')",
+            "inverted_deadline_date",
+        )
+
+    def test_invalid_deadline_stays_with_dates(self) -> None:
+        self.left_to(
+            "CREATE TABLE scratch_certificates_bad (issued_on TEXT, expires_on TEXT)",
+            "INSERT INTO scratch_certificates_bad VALUES ('2026-12-01', '2026-02-30')",
+            "inverted_deadline_date",
+            "invalid_date",
+        )

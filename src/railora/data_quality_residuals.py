@@ -362,7 +362,7 @@ def inverted_deadline_checks(store: Store, schema: core.Schema) -> list[values.R
         DEADLINE_PAIRS,
         lambda start, end: (
             f'"{start}" IS NOT NULL AND "{end}" IS NOT NULL '
-            f'AND date("{start}") IS NOT NULL AND date("{end}") IS NOT NULL '
+            f'AND "{start}" = date("{start}") AND "{end}" = date("{end}") '
             f'AND "{end}" < "{start}"'
         ),
     )
