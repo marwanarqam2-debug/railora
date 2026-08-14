@@ -34,6 +34,11 @@ class SummaryCase(ServiceTestCase):
         self.store.execute(rows)
         return self.summary()
 
+    def assert_fields(self, summary: dict[str, object], fields: dict[str, object]) -> None:
+        """One summary's fields, stated as a table."""
+        for field, expected in fields.items():
+            self.assertEqual(summary[field], expected, field)
+
     def scratch_bundle_parts(self, ddl: str, rows: str):  # type: ignore[no-untyped-def]
         """One scratch register judged, summary and catalogue read."""
         self.store.execute(ddl)
@@ -464,27 +469,35 @@ class RunnerUpMarginTests(SummaryCase):
     """The runner-up family and the worst family's margin."""
 
     def test_clean_bundle_states_no_runner_up(self) -> None:
-        clean = self.summary()
-        self.assertIsNone(clean["second_worst_family"])
-        self.assertEqual(clean["second_worst_family_issues"], 0)
-        self.assertEqual(clean["worst_family_margin_issues"], 0)
+        self.assert_fields(
+            self.summary(),
+            {
+                "second_worst_family": None,
+                "second_worst_family_issues": 0,
+                "worst_family_margin_issues": 0,
+            },
+        )
 
     def test_single_dirty_family_margin_is_its_whole_count(self) -> None:
         single = self.scratch_summary(
             "CREATE TABLE scratch_margin_single (note TEXT)",
             "INSERT INTO scratch_margin_single VALUES (' '), (' ')",
         )
-        self.assertEqual(single["worst_family"], "blank_annotation")
-        self.assertIsNone(single["second_worst_family"])
-        self.assertEqual(single["worst_family_margin_issues"], 2)
+        self.assert_fields(
+            single,
+            {
+                "worst_family": "blank_annotation",
+                "second_worst_family": None,
+                "worst_family_margin_issues": 2,
+            },
+        )
 
     def test_tied_families_state_zero_margin(self) -> None:
         tied = self.scratch_summary(
             "CREATE TABLE scratch_margin_tied (ticket_reference TEXT, note TEXT)",
             "INSERT INTO scratch_margin_tied VALUES (' TKT-1', ' ')",
         )
-        self.assertEqual(tied["second_worst_family_issues"], 1)
-        self.assertEqual(tied["worst_family_margin_issues"], 0)
+        self.assert_fields(tied, {"second_worst_family_issues": 1, "worst_family_margin_issues": 0})
         self.assertNotEqual(tied["second_worst_family"], tied["worst_family"])
 
     def test_dominant_family_margin_over_runner_up(self) -> None:
@@ -493,48 +506,127 @@ class RunnerUpMarginTests(SummaryCase):
             "INSERT INTO scratch_margin_rout VALUES (' TKT-1', ' '), ('TKT-2', ' '), "
             "('TKT-3', ' ')",
         )
-        self.assertEqual(rout["worst_family"], "blank_annotation")
-        self.assertEqual(rout["second_worst_family"], "padded_linked_reference")
-        self.assertEqual(rout["second_worst_family_issues"], 1)
-        self.assertEqual(rout["worst_family_margin_issues"], 2)
+        self.assert_fields(
+            rout,
+            {
+                "worst_family": "blank_annotation",
+                "second_worst_family": "padded_linked_reference",
+                "second_worst_family_issues": 1,
+                "worst_family_margin_issues": 2,
+            },
+        )
 
 
 class RunnerUpShareTests(SummaryCase):
     """Runner-up, margin and worst-two shares of the whole."""
 
     def test_clean_bundle_states_zero_concentration_shares(self) -> None:
-        clean = self.summary()
-        self.assertEqual(clean["second_worst_family_share_percent"], 0.0)
-        self.assertEqual(clean["worst_family_margin_share_percent"], 0.0)
-        self.assertEqual(clean["worst_two_families_share_percent"], 0.0)
+        self.assert_fields(
+            self.summary(),
+            {
+                "second_worst_family_share_percent": 0.0,
+                "worst_family_margin_share_percent": 0.0,
+                "worst_two_families_share_percent": 0.0,
+            },
+        )
 
     def test_single_dirty_family_carries_the_whole_share(self) -> None:
         single = self.scratch_summary(
             "CREATE TABLE scratch_share_single (note TEXT)",
             "INSERT INTO scratch_share_single VALUES (' '), (' ')",
         )
-        self.assertEqual(single["second_worst_family_share_percent"], 0.0)
-        self.assertEqual(single["worst_family_margin_share_percent"], 100.0)
-        self.assertEqual(single["worst_two_families_share_percent"], 100.0)
+        self.assert_fields(
+            single,
+            {
+                "second_worst_family_share_percent": 0.0,
+                "worst_family_margin_share_percent": 100.0,
+                "worst_two_families_share_percent": 100.0,
+            },
+        )
 
     def test_tied_families_split_the_share_with_no_margin(self) -> None:
         tied = self.scratch_summary(
             "CREATE TABLE scratch_share_tied (ticket_reference TEXT, note TEXT)",
             "INSERT INTO scratch_share_tied VALUES (' TKT-1', ' ')",
         )
-        self.assertEqual(tied["second_worst_family_share_percent"], 50.0)
-        self.assertEqual(tied["worst_family_margin_share_percent"], 0.0)
-        self.assertEqual(tied["worst_two_families_share_percent"], 100.0)
+        self.assert_fields(
+            tied,
+            {
+                "second_worst_family_share_percent": 50.0,
+                "worst_family_margin_share_percent": 0.0,
+                "worst_two_families_share_percent": 100.0,
+            },
+        )
 
     def test_dominant_family_margin_share_over_runner_up(self) -> None:
         rout = self.scratch_summary(
             "CREATE TABLE scratch_share_rout (ticket_reference TEXT, note TEXT)",
             "INSERT INTO scratch_share_rout VALUES (' TKT-1', ' '), ('TKT-2', ' '), ('TKT-3', ' ')",
         )
-        self.assertEqual(rout["second_worst_family_share_percent"], 25.0)
-        self.assertEqual(rout["worst_family_margin_share_percent"], 50.0)
-        self.assertEqual(rout["worst_two_families_share_percent"], 100.0)
+        self.assert_fields(
+            rout,
+            {
+                "second_worst_family_share_percent": 25.0,
+                "worst_family_margin_share_percent": 50.0,
+                "worst_two_families_share_percent": 100.0,
+            },
+        )
         total = float(rout["worst_family_share_percent"]) + float(  # type: ignore[arg-type]
             rout["second_worst_family_share_percent"]  # type: ignore[arg-type]
         )
         self.assertEqual(total, rout["worst_two_families_share_percent"])
+
+
+class SeverityRunnerUpTests(SummaryCase):
+    """Runner-up, margin and worst-two shares per queue."""
+
+    def test_clean_bundle_states_no_runner_up_per_queue(self) -> None:
+        self.assert_fields(
+            self.summary(),
+            {
+                "second_worst_error_family": None,
+                "second_worst_warning_family": None,
+                "worst_error_margin_issues": 0,
+                "worst_warning_margin_issues": 0,
+                "worst_two_error_families_share_percent": 0.0,
+                "worst_two_warning_families_share_percent": 0.0,
+            },
+        )
+
+    def test_mixed_bundle_states_each_queue_margin(self) -> None:
+        mixed = self.scratch_summary(
+            "CREATE TABLE scratch_queue_margins (ticket_reference TEXT, note TEXT, owner TEXT)",
+            "INSERT INTO scratch_queue_margins VALUES (' TKT-1', ' ', ' '), "
+            "('TKT-2', ' ', 'x'), ('TKT-3', ' ', 'y')",
+        )
+        self.assert_fields(
+            mixed,
+            {
+                "second_worst_error_family": None,
+                "worst_error_margin_issues": 1,
+                "second_worst_error_family_share_percent": 0.0,
+                "worst_error_margin_share_percent": 100.0,
+                "worst_two_error_families_share_percent": 100.0,
+                "second_worst_warning_family": "blank_owner",
+                "second_worst_warning_family_issues": 1,
+                "worst_warning_margin_issues": 2,
+                "second_worst_warning_family_share_percent": 25.0,
+                "worst_warning_margin_share_percent": 50.0,
+                "worst_two_warning_families_share_percent": 100.0,
+            },
+        )
+
+    def test_tied_warning_queue_states_zero_margin(self) -> None:
+        tied = self.scratch_summary(
+            "CREATE TABLE scratch_queue_tied (note TEXT, owner TEXT)",
+            "INSERT INTO scratch_queue_tied VALUES (' ', ' ')",
+        )
+        self.assert_fields(
+            tied,
+            {
+                "worst_warning_margin_issues": 0,
+                "second_worst_warning_family_share_percent": 50.0,
+                "worst_warning_margin_share_percent": 0.0,
+                "second_worst_error_family": None,
+            },
+        )
