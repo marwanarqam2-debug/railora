@@ -9,6 +9,7 @@ it must leave alone.
 
 from __future__ import annotations
 
+import test_data_quality_refs as refs
 from railora import data_quality_residuals as residuals
 from railora_fixtures import RailoraTestCase
 from test_data_quality_refs import ScratchCase, assert_families_wired
@@ -344,3 +345,34 @@ class InvertedDeadlineTests(ScratchCase):
             "inverted_deadline_date",
             "invalid_date",
         )
+
+
+class ResidualContractTests(RailoraTestCase):
+    """The declared residuals state ordered, distinct bounds."""
+
+    def test_signed_span_and_floors_are_ordered(self) -> None:
+        refs.assert_span_tuples_ordered(self, (residuals.ADJUSTMENT_SPAN,))
+        self.assertLess(residuals.DELAY_FLOOR, 0)
+        self.assertLess(residuals.MEAN_DELAY_FLOOR, 0)
+
+    def test_compensation_tiers_are_the_declared_set(self) -> None:
+        self.assertEqual(residuals.COMPENSATION_PERCENTS, (25, 50, 100))
+
+    def test_vocabulary_and_positive_columns_are_distinct(self) -> None:
+        for columns in (residuals.VOCABULARY_COLUMNS, residuals.POSITIVE_COLUMNS):
+            self.assertEqual(len(columns), len(set(columns)))
+
+    def test_pair_ends_are_distinct(self) -> None:
+        for pairs in (
+            residuals.PART_WHOLE_PAIRS,
+            residuals.IDENTICAL_PAIRS,
+            residuals.DEADLINE_PAIRS,
+        ):
+            for start, end in pairs:
+                with self.subTest(pair=(start, end)):
+                    self.assertNotEqual(start, end)
+
+    def test_residual_severities_are_stated_per_family(self) -> None:
+        severities = {name: severity for name, severity, _runner in residuals.RESIDUAL_FAMILIES}
+        errors = {name for name, severity in severities.items() if severity == "error"}
+        self.assertEqual(errors, {"padded_vocabulary_spelling", "identical_pair_ends"})
