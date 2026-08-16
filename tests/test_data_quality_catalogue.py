@@ -20,6 +20,7 @@ from railora.data_quality_limits import LIMITS_FAMILIES
 from railora.data_quality_magnitudes import MAGNITUDE_FAMILIES
 from railora.data_quality_ranges import RANGES_FAMILIES
 from railora.data_quality_readings import READING_FAMILIES
+from railora.data_quality_residuals import RESIDUAL_FAMILIES
 from railora.data_quality_spans import SPANS_FAMILIES
 from railora_fixtures import RailoraTestCase, ServiceTestCase
 
@@ -479,6 +480,20 @@ LEAF_DEPTH = (
             "volume_out_of_range": "10000000",
             "minimum_out_of_range": "minimum",
             "padded_target_measure": "whitespace",
+        },
+    ),
+    (
+        "Residuals",
+        RESIDUAL_FAMILIES,
+        "foreign_key",
+        {"padded_vocabulary_spelling", "identical_pair_ends"},
+        {
+            "adjustment_bp_out_of_range": "-9000..20000",
+            "early_delay_out_of_range": "-720",
+            "early_mean_delay_out_of_range": "-7200",
+            "compensation_percent_out_of_range": "25, 50, 100",
+            "padded_vocabulary_spelling": "whitespace",
+            "inverted_deadline_date": "before",
         },
     ),
 )
