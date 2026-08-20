@@ -101,6 +101,16 @@ class DataQualityMetricsTests(ServiceTestCase):
             {"money_amount_out_of_range": 1, "padded_target_measure": 1, "blank_target_measure": 0},
         ),
         (
+            "residuals",
+            "CREATE TABLE scratch_residual_gauges (adjustment_bp INTEGER, cause TEXT)",
+            "INSERT INTO scratch_residual_gauges VALUES (0, ' fault'), (100, 'fault')",
+            {
+                "adjustment_bp_out_of_range": 1,
+                "padded_vocabulary_spelling": 1,
+                "blank_vocabulary_spelling": 0,
+            },
+        ),
+        (
             "counts",
             "CREATE TABLE scratch_count_gauges (capacity INTEGER, scenario TEXT)",
             "INSERT INTO scratch_count_gauges VALUES (1000001, ' fog'), (900, 'rain')",
