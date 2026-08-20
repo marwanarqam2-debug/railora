@@ -476,17 +476,14 @@ class RangesFamilyDispatchTests(DispatchCase):
     )
 
     def test_diagnostics_cli_states_the_worst_severity_shares(self) -> None:
-        status, summary = self.diagnostics_summary(
+        self.assert_diagnostics(
             "CREATE TABLE cli_queues (ticket_reference TEXT, note TEXT)",
             "INSERT INTO cli_queues VALUES (' TKT-1', ' '), ('TKT-2', ' ')",
-        )
-        self.assertEqual(
-            (
-                status,
-                summary["worst_error_family_share_percent"],
-                summary["worst_warning_family_share_percent"],
-            ),
-            (1, 100.0, 100.0),
+            1,
+            {
+                "worst_error_family_share_percent": 100.0,
+                "worst_warning_family_share_percent": 100.0,
+            },
         )
 
 
@@ -669,13 +666,12 @@ class GaugesFamilyDispatchTests(DispatchCase):
     )
 
     def test_diagnostics_cli_states_total_and_worst_severity(self) -> None:
-        status, summary = self.diagnostics_summary(
+        self.assert_diagnostics(
             "CREATE TABLE cli_totals (ticket_reference TEXT, note TEXT)",
             "INSERT INTO cli_totals VALUES (' TKT-1', ' ')",
+            1,
+            {"total_issues": 2, "worst_family_severity": "warning"},
         )
-        self.assertEqual(status, 1)
-        self.assertEqual(summary["total_issues"], 2)
-        self.assertIn(summary["worst_family_severity"], ("error", "warning"))
 
 
 class CountsFamilyDispatchTests(DispatchCase):
@@ -768,6 +764,63 @@ class AmountsFamilyDispatchTests(DispatchCase):
                 "second_worst_family_share_percent": 33.3,
                 "worst_family_margin_share_percent": 33.3,
                 "worst_two_families_share_percent": 100.0,
+            },
+        )
+
+
+class ResidualsFamilyDispatchTests(DispatchCase):
+    """Residual families through the parser: partial follows severity."""
+
+    SCENARIOS = (
+        (
+            "CREATE TABLE cli_pricing (adjustment_bp INTEGER)",
+            "INSERT INTO cli_pricing VALUES (0)",
+            "adjustment_bp_out_of_range",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_predictions (delay_min INTEGER)",
+            "INSERT INTO cli_predictions VALUES (-721)",
+            "early_delay_out_of_range",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_claims (percent INTEGER)",
+            "INSERT INTO cli_claims VALUES (40)",
+            "compensation_percent_out_of_range",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_packs (services INTEGER, cancelled INTEGER)",
+            "INSERT INTO cli_packs VALUES (10, 11)",
+            "part_exceeds_whole",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_outages (cause TEXT)",
+            "INSERT INTO cli_outages VALUES (' fault')",
+            "padded_vocabulary_spelling",
+            "cause",
+        ),
+        (
+            "CREATE TABLE cli_journeys (origin_code TEXT, destination_code TEXT)",
+            "INSERT INTO cli_journeys VALUES ('ALP', 'ALP')",
+            "identical_pair_ends",
+            "origin_code..destination_code",
+        ),
+    )
+
+    def test_diagnostics_cli_states_queue_runner_up_shares(self) -> None:
+        self.assert_diagnostics(
+            "CREATE TABLE cli_queue_margins (ticket_reference TEXT, note TEXT, owner TEXT)",
+            "INSERT INTO cli_queue_margins VALUES (' TKT-1', ' ', ' '), "
+            "('TKT-2', ' ', 'x'), ('TKT-3', ' ', 'y')",
+            1,
+            {
+                "second_worst_warning_family": "blank_owner",
+                "worst_warning_margin_share_percent": 50.0,
+                "worst_two_warning_families_share_percent": 100.0,
+                "worst_error_margin_share_percent": 100.0,
             },
         )
 
