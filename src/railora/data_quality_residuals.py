@@ -20,8 +20,6 @@ from railora import data_quality_core as core
 from railora import values
 from railora.store import Store
 
-_family = core._shaped_family
-
 # The signed basis points: a pricing adjustment CHECKed
 # -9000..20000 and never zero, the one basis-point column
 # the share family deliberately leaves alone because a
@@ -48,7 +46,9 @@ def adjustment_bp_checks(store: Store, schema: core.Schema) -> list[values.Repor
     basis points: the rule stays addressable, only its
     stated adjustment cannot be priced against.
     """
-    return _family(store, schema, _is_adjustment, core._outside_span_or_zero(*ADJUSTMENT_SPAN))
+    return core._shaped_family(
+        store, schema, _is_adjustment, core._outside_span_or_zero(*ADJUSTMENT_SPAN)
+    )
 
 
 # Early running, by the floor each signed column declares:
@@ -79,7 +79,7 @@ def early_delay_checks(store: Store, schema: core.Schema) -> list[values.Report]
     addressable, only its stated earliness cannot be
     averaged.
     """
-    return _family(store, schema, _is_delay, core._below_floor(DELAY_FLOOR))
+    return core._shaped_family(store, schema, _is_delay, core._below_floor(DELAY_FLOOR))
 
 
 def early_mean_delay_checks(store: Store, schema: core.Schema) -> list[values.Report]:
@@ -95,7 +95,7 @@ def early_mean_delay_checks(store: Store, schema: core.Schema) -> list[values.Re
     the pack stays addressable, only its stated mean
     cannot be judged against.
     """
-    return _family(store, schema, _is_mean_delay, core._below_floor(MEAN_DELAY_FLOOR))
+    return core._shaped_family(store, schema, _is_mean_delay, core._below_floor(MEAN_DELAY_FLOOR))
 
 
 # Compensation tiers: the bare percent column is CHECKed
@@ -119,7 +119,7 @@ def compensation_percent_checks(store: Store, schema: core.Schema) -> list[value
     beside the percents: the claim stays addressable,
     only its stated tier cannot be paid against.
     """
-    return _family(
+    return core._shaped_family(
         store, schema, _is_compensation_percent, core._not_in_values(COMPENSATION_PERCENTS)
     )
 
@@ -161,7 +161,7 @@ def positive_amount_checks(store: Store, schema: core.Schema) -> list[values.Rep
     beside the minimum: the row stays addressable, only
     its stated amount cannot be claimed against.
     """
-    return _family(store, schema, _is_positive, _at_zero)
+    return core._shaped_family(store, schema, _is_positive, _at_zero)
 
 
 # Vocabulary spellings no neighbour claims: an outage
@@ -204,7 +204,7 @@ def blank_vocabulary_checks(store: Store, schema: core.Schema) -> list[values.Re
     the row is readable, only its stated word is
     missing.
     """
-    return _family(store, schema, _is_vocabulary, core._blank_text)
+    return core._shaped_family(store, schema, _is_vocabulary, core._blank_text)
 
 
 def padded_vocabulary_checks(store: Store, schema: core.Schema) -> list[values.Report]:
@@ -220,7 +220,7 @@ def padded_vocabulary_checks(store: Store, schema: core.Schema) -> list[values.R
     the row while totals keep counting it classified,
     the grouping lie at register scale.
     """
-    return _family(store, schema, _is_vocabulary, core._padded_text)
+    return core._shaped_family(store, schema, _is_vocabulary, core._padded_text)
 
 
 # Part and whole pairs, by the spellings the registers

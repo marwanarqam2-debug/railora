@@ -34,6 +34,7 @@ from railora.data_quality_refs import (
     REGISTER_REFERENCE_COLUMNS,
     REGISTER_REFERENCE_OVERRIDES,
     STATION_REFERENCE_COLUMNS,
+    orphan_code_checks,
     orphan_register_checks,
     orphan_route_station_checks,
 )
@@ -131,42 +132,14 @@ def negative_money_checks(store: Store, schema: dict[str, list[str]]) -> list[va
     return core._shaped_family(store, schema, _is_never_negative_money, core._below_zero)
 
 
-def _orphan_code_checks(
-    store: Store, schema: dict[str, list[str]], column: str, target: str
-) -> list[values.Report]:
-    """References in one spelling naming no row in their register.
-
-    A null or blank reference is the blank checks' business,
-    not this family's; here the reference is present but
-    points at a row that does not exist, which no domain
-    path writes. Station and service references differ
-    only in spelling and target, stated once here.
-    """
-    if target not in schema:
-        return []
-    return core._count_family(
-        store,
-        [
-            (
-                table,
-                column,
-                f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' '  # noqa: S608
-                f'AND "{column}" NOT IN (SELECT code FROM "{target}")',
-            )
-            for table, columns in schema.items()
-            if column in columns and table != target
-        ],
-    )
-
-
 def orphan_station_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """``station_code`` references naming no station in the register."""
-    return _orphan_code_checks(store, schema, "station_code", "stations")
+    return orphan_code_checks(store, schema, "station_code", "stations")
 
 
 def orphan_service_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """``service_code`` references naming no timetabled service."""
-    return _orphan_code_checks(store, schema, "service_code", "services")
+    return orphan_code_checks(store, schema, "service_code", "services")
 
 
 def invalid_date_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -375,20 +348,18 @@ def by_check(findings: list[values.Report]) -> list[values.Report]:
     catalogue with its severity makes a missing family visible
     as a shape change, not a silent zero.
     """
-    catalogue = [(family, severity) for family, severity, _runner in FAMILIES]
-    catalogue.append(("foreign_key", "error"))
-    summary = []
-    for family, severity in catalogue:
-        own = [finding for finding in findings if finding["check"] == family]
-        summary.append(
-            {
-                "check": family,
-                "severity": severity,
-                "tables": len(own),
-                "issues": sum(core._issues(finding) for finding in own),
-            }
-        )
-    return summary
+    stated = catalogue()["checks"]
+    entries = stated if isinstance(stated, list) else []
+    return [
+        {
+            "check": entry["check"],
+            "severity": entry["severity"],
+            "tables": len(own),
+            "issues": sum(core._issues(finding) for finding in own),
+        }
+        for entry in entries
+        for own in ([finding for finding in findings if finding["check"] == entry["check"]],)
+    ]
 
 
 def worst_tables(findings: list[values.Report], *, limit: int = 10) -> list[values.Report]:

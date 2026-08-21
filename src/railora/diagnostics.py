@@ -338,18 +338,13 @@ def coherence_summary(quality: values.Report) -> values.Report:
         dirty_entries, clean_entries = split[severity]
         summary[f"{severity}_families_with_findings"] = len(dirty_entries)
         summary[f"clean_{severity}_families"] = len(clean_entries)
-        summary[f"dirty_{severity}_family_share_percent"] = _share_percent(
-            len(dirty_entries), len(entries)
-        )
-        summary[f"clean_{severity}_family_share_percent"] = _share_percent(
-            len(clean_entries), len(entries)
-        )
-        summary[f"dirty_{severity}_catalogue_share_percent"] = _share_percent(
-            len(dirty_entries), len(dirty_entries) + len(clean_entries)
-        )
-        summary[f"clean_{severity}_catalogue_share_percent"] = _share_percent(
-            len(clean_entries), len(dirty_entries) + len(clean_entries)
-        )
+        for kind, queue in (("dirty", dirty_entries), ("clean", clean_entries)):
+            summary[f"{kind}_{severity}_family_share_percent"] = _share_percent(
+                len(queue), len(entries)
+            )
+            summary[f"{kind}_{severity}_catalogue_share_percent"] = _share_percent(
+                len(queue), len(dirty_entries) + len(clean_entries)
+            )
     # The dirty-family share states the spread itself as a
     # proportion: findings in a twentieth of the catalogue
     # point at one damaged shape, findings in half of it at

@@ -130,3 +130,10 @@ REGISTER_REFERENCE_OVERRIDES = {("fuel_movements", "depot_code"): "fuel_depots"}
 def orphan_register_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Register references naming no row in their own register."""
     return _orphan_checks(store, schema, REGISTER_REFERENCE_COLUMNS, REGISTER_REFERENCE_OVERRIDES)
+
+
+def orphan_code_checks(
+    store: Store, schema: dict[str, list[str]], column: str, target: str
+) -> list[values.Report]:
+    """One reference spelling naming no row in its register."""
+    return _orphan_checks(store, schema, {column: target})
