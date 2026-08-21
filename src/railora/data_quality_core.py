@@ -365,3 +365,20 @@ def _paired_family(
             if start in columns and end in columns
         ],
     )
+
+
+def _inverted_date_pair(start: str, end: str) -> str:
+    """A date pair whose end precedes its start, stated once.
+
+    Validity windows and deadlines differ only in the
+    pairs they declare; both judge a stored end before
+    its start, with an unset end a stated fact and an
+    unreal date left to the invalid-date family. Equal
+    dates are not inversion: a same-day window or
+    deadline is stated honestly.
+    """
+    return (
+        f'"{start}" IS NOT NULL AND "{end}" IS NOT NULL '
+        f'AND "{start}" = date("{start}") AND "{end}" = date("{end}") '
+        f'AND "{end}" < "{start}"'
+    )

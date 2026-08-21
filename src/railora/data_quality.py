@@ -265,21 +265,7 @@ DATE_RANGE_PAIRS = (
 
 def inverted_date_range_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Stored date windows whose end precedes their start."""
-    return core._count_family(
-        store,
-        [
-            (
-                table,
-                f"{start}..{end}",
-                f'"{start}" IS NOT NULL AND "{end}" IS NOT NULL '
-                f'AND date("{start}") IS NOT NULL AND date("{end}") IS NOT NULL '
-                f'AND "{start}" > "{end}"',
-            )
-            for start, end in DATE_RANGE_PAIRS
-            for table, columns in schema.items()
-            if start in columns and end in columns
-        ],
-    )
+    return core._paired_family(store, schema, DATE_RANGE_PAIRS, core._inverted_date_pair)
 
 
 def invalid_timestamp_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:

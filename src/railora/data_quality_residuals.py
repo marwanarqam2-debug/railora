@@ -356,16 +356,7 @@ def inverted_deadline_checks(store: Store, schema: core.Schema) -> list[values.R
     only its stated deadline cannot be planned
     against. An unset deadline is a stated fact.
     """
-    return core._paired_family(
-        store,
-        schema,
-        DEADLINE_PAIRS,
-        lambda start, end: (
-            f'"{start}" IS NOT NULL AND "{end}" IS NOT NULL '
-            f'AND "{start}" = date("{start}") AND "{end}" = date("{end}") '
-            f'AND "{end}" < "{start}"'
-        ),
-    )
+    return core._paired_family(store, schema, DEADLINE_PAIRS, core._inverted_date_pair)
 
 
 # (family name, severity, runner) for the residual
