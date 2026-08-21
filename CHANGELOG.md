@@ -6,6 +6,38 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.96.0] - 2023-12-27
+
+### Added
+- Ten residual coherence families in `data_quality_residuals`:
+  pricing adjustments outside the signed -9000..20000
+  basis-point span or zero, delays earlier than -720 minutes
+  and mean delays earlier than -7200 tenths, compensation
+  percents outside the 25, 50, 100 tiers, rates, prices,
+  values, rents and component lives stated as zero, blank
+  (warning) / padded (error) vocabulary spellings (cause,
+  damage, format, hazard, load state, metric, rating,
+  regime, rule, scope), parts larger than their whole,
+  identical pair ends (error) and deadlines before the day
+  they run from, each with catalogue descriptions and
+  severity-table entries.
+- Diagnostics coherence summary runner-up, margin and
+  worst-two shares inside each severity queue beside the
+  whole-catalogue concentration.
+- Residual scratch, contract, catalogue-depth, CLI dispatch
+  and metrics-gauge suites; per-severity runner-up suites.
+
+### Changed
+- Signed mean-delay tenths are no longer flagged as negative
+  magnitudes; the early-mean-delay family judges how early
+  is too early. Never-negative money now claims the
+  per-unit, per-year and monthly cents spellings, and a
+  pack's services, cancellations and measured arrivals and
+  the overbook allowance join the negative-tally family.
+- Orphan, blank, money, catalogue and share walks stated
+  once instead of restated per family or queue.
+
+
 ## [0.95.0] - 2023-12-27
 
 ### Added

@@ -132,6 +132,53 @@ def _outside_span(low: int, high: int) -> Callable[[str], str]:
     return predicate
 
 
+def _below_floor(floor: int) -> Callable[[str], str]:
+    """Below a signed floor: how early is too early, stated once.
+
+    A signed delay and a signed mean delay each declare how
+    far below zero an honest early running may state; the
+    families beside them judge the top, and this judges the
+    bottom no register declares. Null stays unjudged, as
+    absence is a stated scope.
+    """
+
+    def predicate(column: str) -> str:
+        return f'"{column}" < {floor}'
+
+    return predicate
+
+
+def _outside_span_or_zero(low: int, high: int) -> Callable[[str], str]:
+    """Outside a signed span, or zero where zero states nothing.
+
+    A pricing adjustment declares a signed span and forbids
+    the zero inside it -- an adjustment of nothing is a rule
+    that adjusts nothing -- stated here beside the span
+    predicate so the family declares only its ends.
+    """
+
+    def predicate(column: str) -> str:
+        return f'"{column}" NOT BETWEEN {low} AND {high} OR "{column}" = 0'
+
+    return predicate
+
+
+def _not_in_values(values: tuple[int, ...]) -> Callable[[str], str]:
+    """Outside a declared set of values, stated once.
+
+    A compensation tier declares its percents as a set, not
+    a span: 40 lies between 25 and 50 yet no tier states
+    it. The family declares the set and this states the
+    membership test. Null stays unjudged.
+    """
+    stated = ", ".join(str(value) for value in values)
+
+    def predicate(column: str) -> str:
+        return f'"{column}" NOT IN ({stated})'
+
+    return predicate
+
+
 def _past_ceiling(ceiling: int) -> Callable[[str], str]:
     """The predicate for a declared ceiling, stated once.
 
@@ -317,4 +364,21 @@ def _paired_family(
             for table, columns in schema.items()
             if start in columns and end in columns
         ],
+    )
+
+
+def _inverted_date_pair(start: str, end: str) -> str:
+    """A date pair whose end precedes its start, stated once.
+
+    Validity windows and deadlines differ only in the
+    pairs they declare; both judge a stored end before
+    its start, with an unset end a stated fact and an
+    unreal date left to the invalid-date family. Equal
+    dates are not inversion: a same-day window or
+    deadline is stated honestly.
+    """
+    return (
+        f'"{start}" IS NOT NULL AND "{end}" IS NOT NULL '
+        f'AND "{start}" = date("{start}") AND "{end}" = date("{end}") '
+        f'AND "{end}" < "{start}"'
     )

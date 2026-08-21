@@ -34,6 +34,7 @@ from railora.data_quality_refs import (
     REGISTER_REFERENCE_COLUMNS,
     REGISTER_REFERENCE_OVERRIDES,
     STATION_REFERENCE_COLUMNS,
+    orphan_code_checks,
     orphan_register_checks,
     orphan_route_station_checks,
 )
@@ -70,8 +71,11 @@ __all__ = [
 # Money columns whose name declares a magnitude, not a signed
 # balance: a price, fee, cost, budget, limit, deposit, fare or
 # value below zero is never a legitimate amount, whatever register
-# holds it. Signed columns (amount_cents, balance-style totals,
-# refund/extension adjustments) are deliberately not matched.
+# holds it, and the same holds for the per-unit, per-year and
+# monthly spellings (rate_cents_per_kg, rent_cents_monthly) the
+# cents suffix alone does not end. Signed columns (amount_cents,
+# actual_cents, class_change_cents, refund_cents, total_cents)
+# carry no token below and are deliberately not matched.
 NEVER_NEGATIVE_TOKENS = (
     "price",
     "fee",
@@ -96,77 +100,46 @@ NEVER_NEGATIVE_TOKENS = (
     "disposal",
     "annual_benefit",
     "bonus",
+    "demurrage",
+    "extension",
+    "failure",
+    "handling",
+    "inspection",
+    "maintenance",
+    "outcome_amount",
+    "parts",
+    "rate",
+    "rent",
 )
 
 
 def blank_code_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Rows whose natural key is blank or only whitespace."""
-    specs = [
-        (table, "code", "code IS NULL OR trim(code) = ''")
-        for table, columns in schema.items()
-        if "code" in columns
-    ]
-    return core._count_family(store, specs)
+    return core._shaped_family(store, schema, core._named("code"), core._blank_or_absent)
 
 
 def blank_status_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Rows whose lifecycle status is blank: unstateable work."""
-    specs = [
-        (table, "status", "status IS NULL OR trim(status) = ''")
-        for table, columns in schema.items()
-        if "status" in columns
-    ]
-    return core._count_family(store, specs)
+    return core._shaped_family(store, schema, core._named("status"), core._blank_or_absent)
+
+
+def _is_never_negative_money(column: str) -> bool:
+    return "_cents" in column and any(token in column for token in NEVER_NEGATIVE_TOKENS)
 
 
 def negative_money_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Negative amounts in never-negative money columns (cents)."""
-    specs = [
-        (table, column, f'"{column}" < 0')
-        for table, columns in schema.items()
-        for column in columns
-        if column.endswith("_cents") and any(token in column for token in NEVER_NEGATIVE_TOKENS)
-    ]
-    return core._count_family(store, specs)
+    return core._shaped_family(store, schema, _is_never_negative_money, core._below_zero)
 
 
 def orphan_station_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
-    """``station_code`` references naming no station in the register.
-
-    A null or blank reference is the blank checks' business, not
-    this family's; here the reference is present but points at a
-    station that does not exist, which no domain path writes.
-    """
-    if "stations" not in schema:
-        return []
-    specs = [
-        (
-            table,
-            "station_code",
-            "station_code IS NOT NULL AND trim(station_code) <> '' "
-            "AND station_code NOT IN (SELECT code FROM stations)",
-        )
-        for table, columns in schema.items()
-        if "station_code" in columns and table != "stations"
-    ]
-    return core._count_family(store, specs)
+    """``station_code`` references naming no station in the register."""
+    return orphan_code_checks(store, schema, "station_code", "stations")
 
 
 def orphan_service_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """``service_code`` references naming no timetabled service."""
-    if "services" not in schema:
-        return []
-    specs = [
-        (
-            table,
-            "service_code",
-            "service_code IS NOT NULL AND trim(service_code) <> '' "
-            "AND service_code NOT IN (SELECT code FROM services)",
-        )
-        for table, columns in schema.items()
-        if "service_code" in columns and table != "services"
-    ]
-    return core._count_family(store, specs)
+    return orphan_code_checks(store, schema, "service_code", "services")
 
 
 def invalid_date_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -265,21 +238,7 @@ DATE_RANGE_PAIRS = (
 
 def inverted_date_range_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Stored date windows whose end precedes their start."""
-    return core._count_family(
-        store,
-        [
-            (
-                table,
-                f"{start}..{end}",
-                f'"{start}" IS NOT NULL AND "{end}" IS NOT NULL '
-                f'AND date("{start}") IS NOT NULL AND date("{end}") IS NOT NULL '
-                f'AND "{start}" > "{end}"',
-            )
-            for start, end in DATE_RANGE_PAIRS
-            for table, columns in schema.items()
-            if start in columns and end in columns
-        ],
-    )
+    return core._paired_family(store, schema, DATE_RANGE_PAIRS, core._inverted_date_pair)
 
 
 def invalid_timestamp_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -389,20 +348,18 @@ def by_check(findings: list[values.Report]) -> list[values.Report]:
     catalogue with its severity makes a missing family visible
     as a shape change, not a silent zero.
     """
-    catalogue = [(family, severity) for family, severity, _runner in FAMILIES]
-    catalogue.append(("foreign_key", "error"))
-    summary = []
-    for family, severity in catalogue:
-        own = [finding for finding in findings if finding["check"] == family]
-        summary.append(
-            {
-                "check": family,
-                "severity": severity,
-                "tables": len(own),
-                "issues": sum(core._issues(finding) for finding in own),
-            }
-        )
-    return summary
+    stated = catalogue()["checks"]
+    entries = stated if isinstance(stated, list) else []
+    return [
+        {
+            "check": entry["check"],
+            "severity": entry["severity"],
+            "tables": len(own),
+            "issues": sum(core._issues(finding) for finding in own),
+        }
+        for entry in entries
+        for own in ([finding for finding in findings if finding["check"] == entry["check"]],)
+    ]
 
 
 def worst_tables(findings: list[values.Report], *, limit: int = 10) -> list[values.Report]:

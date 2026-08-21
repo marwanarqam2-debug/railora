@@ -69,8 +69,10 @@ def padded_enum_spelling_checks(store: Store, schema: dict[str, list[str]]) -> l
 # Tallies the measure family does not spell: gateline entries
 # and exits, crossing barriers, bells and lights, bike spaces,
 # drill participants, catering quantities, paths through a
-# section. Each is a headcount or a fitting count by name -- a
-# negative entry count or barrier count names nothing a
+# section, a pack's services, cancellations and measured
+# arrivals, an overbook allowance. Each is a headcount or
+# a fitting count by name -- a negative entry count or
+# barrier count names nothing a
 # register can hold. Warning beside the other measure
 # families: only the owning register can say whether a signed
 # correction was intended. ``*_paths`` is judged here; the
@@ -97,6 +99,10 @@ TALLY_COLUMNS = (
     "booking_limit",
     "remaining",
     "paths_displaced",
+    "services",
+    "cancelled",
+    "measured_arrivals",
+    "overbook_allowance",
 )
 
 

@@ -39,7 +39,7 @@ class TenthsBoundTests(ServiceTestCase):
             "CREATE TABLE scratch_tenths (ppm_tenths INTEGER, "
             "mean_delay_tenths INTEGER, temp_at_least_tenths INTEGER)"
         )
-        self.store.execute("INSERT INTO scratch_tenths VALUES (1001, -5, -40)")
+        self.store.execute("INSERT INTO scratch_tenths VALUES (1001, -7200, -40)")
 
     def test_over_whole_and_negative_tenths_are_counted(self) -> None:
         self.scratch_tenths()
@@ -48,7 +48,9 @@ class TenthsBoundTests(ServiceTestCase):
             for f in findings_for(self, "tenths_out_of_range")
             if f["table"] == "scratch_tenths"
         }
-        self.assertEqual(columns, {"ppm_tenths", "mean_delay_tenths"})
+        # Mean delay tenths are signed (early is a fact to
+        # -7200); only the over-whole share is counted here.
+        self.assertEqual(columns, {"ppm_tenths"})
 
     def test_frost_threshold_tenths_are_signed_and_unflagged(self) -> None:
         self.store.execute(
