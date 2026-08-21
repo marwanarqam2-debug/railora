@@ -13,6 +13,7 @@ from typing import ClassVar
 from railora import data_quality
 from railora.data_quality_amounts import AMOUNT_FAMILIES
 from railora.data_quality_bounds import BOUNDS_FAMILIES
+from railora.data_quality_conditions import CONDITION_FAMILIES
 from railora.data_quality_counts import COUNT_FAMILIES
 from railora.data_quality_extents import EXTENTS_FAMILIES
 from railora.data_quality_gauges import GAUGE_FAMILIES
@@ -268,6 +269,16 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "part_exceeds_whole": "warning",
         "identical_pair_ends": "error",
         "inverted_deadline_date": "warning",
+        "status_date_mismatch": "warning",
+        "status_actor_mismatch": "warning",
+        "scope_target_mismatch": "warning",
+        "remedial_date_mismatch": "warning",
+        "area_target_mismatch": "warning",
+        "kind_measure_mismatch": "warning",
+        "conditional_link_mismatch": "warning",
+        "companion_pair_mismatch": "warning",
+        "either_or_missing": "error",
+        "approval_without_approver": "error",
         "foreign_key": "error",
     }
 
@@ -485,7 +496,7 @@ LEAF_DEPTH = (
     (
         "Residuals",
         RESIDUAL_FAMILIES,
-        "foreign_key",
+        "status_date_mismatch",
         {"padded_vocabulary_spelling", "identical_pair_ends"},
         {
             "adjustment_bp_out_of_range": "-9000..20000",
@@ -494,6 +505,19 @@ LEAF_DEPTH = (
             "compensation_percent_out_of_range": "25, 50, 100",
             "padded_vocabulary_spelling": "whitespace",
             "inverted_deadline_date": "before",
+        },
+    ),
+    (
+        "Conditions",
+        CONDITION_FAMILIES,
+        "foreign_key",
+        {"either_or_missing", "approval_without_approver"},
+        {
+            "status_date_mismatch": "apart",
+            "scope_target_mismatch": "scope",
+            "companion_pair_mismatch": "without the other",
+            "either_or_missing": "neither",
+            "approval_without_approver": "no approver",
         },
     ),
 )
