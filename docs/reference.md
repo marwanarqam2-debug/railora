@@ -356,6 +356,28 @@ share and the two worst families together, so a bundle
 two shapes carry between them is told apart from one
 spread over the whole catalogue.
 
+Residual families judge the declared shapes no neighbour
+states: a pricing adjustment outside its signed
+-9000..20000 basis-point span or zero, a delay earlier
+than -720 minutes or a mean delay earlier than -7200
+tenths, a compensation percent outside the 25, 50, 100
+tiers, a rate, price, value, rent or component life
+stated as zero, a blank vocabulary spelling (cause,
+damage, format, hazard, load state, metric, rating,
+regime, rule, scope), a part larger than its whole
+(cancelled of services, remaining of points, reorder of
+capacity) and a deadline before the day it runs from
+are warnings, while a vocabulary spelling padded away
+from its CHECK list and a pair whose ends are stated
+the same (origin and destination, requester and
+authoriser) are errors. The signed sides stay honest:
+early running inside its floor, a negative adjustment
+inside its span and a bare `level` -- an integer in one
+register, a word in another -- are left alone. The
+coherence summary also states each severity queue's
+runner-up family, margin and worst-two shares, so a tie
+inside one queue is told apart from a rout.
+
 The full family catalogue, in report order. Errors make the
 answer partial; warnings never do.
 
@@ -510,6 +532,16 @@ answer partial; warnings never do.
 | `minimum_out_of_range` | warning | amounts below their declared minimum |
 | `blank_target_measure` | warning | target measure blank but present |
 | `padded_target_measure` | error | target measure padded with whitespace |
+| `adjustment_bp_out_of_range` | warning | pricing adjustments outside -9000..20000, or zero |
+| `early_delay_out_of_range` | warning | delays earlier than -720 minutes |
+| `early_mean_delay_out_of_range` | warning | mean delays earlier than -7200 tenths |
+| `compensation_percent_out_of_range` | warning | compensation percents outside 25, 50, 100 |
+| `positive_amount_out_of_range` | warning | rates, prices, values, rents, lives at zero |
+| `blank_vocabulary_spelling` | warning | cause/damage/format/scope columns blank but present |
+| `padded_vocabulary_spelling` | error | vocabulary spellings padded with whitespace |
+| `part_exceeds_whole` | warning | parts larger than the whole they are part of |
+| `identical_pair_ends` | error | pair ends stated as the same end twice |
+| `inverted_deadline_date` | warning | deadlines before the day they run from |
 | `foreign_key` | error | SQLite foreign-key violations |
 
 Every family is stated in `by_check` even at zero, and every
@@ -537,7 +569,11 @@ it (`second_worst_family`, `second_worst_family_issues`,
 `worst_family_margin_issues`), and their shares of
 the whole (`second_worst_family_share_percent`,
 `worst_family_margin_share_percent`,
-`worst_two_families_share_percent`). The summary counts (`errors`, `warnings`, `issues`)
+`worst_two_families_share_percent`), and the same
+runner-up, margin and worst-two shares inside each
+severity queue (`second_worst_error_family`,
+`worst_warning_margin_share_percent`,
+`worst_two_warning_families_share_percent` and kin). The summary counts (`errors`, `warnings`, `issues`)
 always describe the whole database, whatever `--check`,
 `--table` or `--min-severity` narrowed the findings list to,
 and `partial` follows the error total alone.
