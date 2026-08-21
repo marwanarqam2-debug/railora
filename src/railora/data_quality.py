@@ -114,72 +114,59 @@ NEVER_NEGATIVE_TOKENS = (
 
 def blank_code_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Rows whose natural key is blank or only whitespace."""
-    specs = [
-        (table, "code", "code IS NULL OR trim(code) = ''")
-        for table, columns in schema.items()
-        if "code" in columns
-    ]
-    return core._count_family(store, specs)
+    return core._shaped_family(store, schema, core._named("code"), core._blank_or_absent)
 
 
 def blank_status_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Rows whose lifecycle status is blank: unstateable work."""
-    specs = [
-        (table, "status", "status IS NULL OR trim(status) = ''")
-        for table, columns in schema.items()
-        if "status" in columns
-    ]
-    return core._count_family(store, specs)
+    return core._shaped_family(store, schema, core._named("status"), core._blank_or_absent)
+
+
+def _is_never_negative_money(column: str) -> bool:
+    return "_cents" in column and any(token in column for token in NEVER_NEGATIVE_TOKENS)
 
 
 def negative_money_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Negative amounts in never-negative money columns (cents)."""
-    specs = [
-        (table, column, f'"{column}" < 0')
-        for table, columns in schema.items()
-        for column in columns
-        if "_cents" in column and any(token in column for token in NEVER_NEGATIVE_TOKENS)
-    ]
-    return core._count_family(store, specs)
+    return core._shaped_family(store, schema, _is_never_negative_money, core._below_zero)
+
+
+def _orphan_code_checks(
+    store: Store, schema: dict[str, list[str]], column: str, target: str
+) -> list[values.Report]:
+    """References in one spelling naming no row in their register.
+
+    A null or blank reference is the blank checks' business,
+    not this family's; here the reference is present but
+    points at a row that does not exist, which no domain
+    path writes. Station and service references differ
+    only in spelling and target, stated once here.
+    """
+    if target not in schema:
+        return []
+    return core._count_family(
+        store,
+        [
+            (
+                table,
+                column,
+                f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' '  # noqa: S608
+                f'AND "{column}" NOT IN (SELECT code FROM "{target}")',
+            )
+            for table, columns in schema.items()
+            if column in columns and table != target
+        ],
+    )
 
 
 def orphan_station_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
-    """``station_code`` references naming no station in the register.
-
-    A null or blank reference is the blank checks' business, not
-    this family's; here the reference is present but points at a
-    station that does not exist, which no domain path writes.
-    """
-    if "stations" not in schema:
-        return []
-    specs = [
-        (
-            table,
-            "station_code",
-            "station_code IS NOT NULL AND trim(station_code) <> '' "
-            "AND station_code NOT IN (SELECT code FROM stations)",
-        )
-        for table, columns in schema.items()
-        if "station_code" in columns and table != "stations"
-    ]
-    return core._count_family(store, specs)
+    """``station_code`` references naming no station in the register."""
+    return _orphan_code_checks(store, schema, "station_code", "stations")
 
 
 def orphan_service_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """``service_code`` references naming no timetabled service."""
-    if "services" not in schema:
-        return []
-    specs = [
-        (
-            table,
-            "service_code",
-            "service_code IS NOT NULL AND trim(service_code) <> '' "
-            "AND service_code NOT IN (SELECT code FROM services)",
-        )
-        for table, columns in schema.items()
-        if "service_code" in columns and table != "services"
-    ]
-    return core._count_family(store, specs)
+    return _orphan_code_checks(store, schema, "service_code", "services")
 
 
 def invalid_date_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
