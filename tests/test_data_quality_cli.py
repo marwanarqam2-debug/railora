@@ -825,5 +825,63 @@ class ResidualsFamilyDispatchTests(DispatchCase):
         )
 
 
+class ConditionsFamilyDispatchTests(DispatchCase):
+    """Conditional families through the parser: partial follows severity."""
+
+    SCENARIOS = (
+        (
+            "CREATE TABLE cli_defects (status TEXT, closed_on TEXT)",
+            "INSERT INTO cli_defects VALUES ('closed', NULL)",
+            "status_date_mismatch",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_regimes (scope_kind TEXT, scope_code TEXT)",
+            "INSERT INTO cli_regimes VALUES ('network', 'ALP')",
+            "scope_target_mismatch",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_inspections (remedial_status TEXT, remedial_done_on TEXT)",
+            "INSERT INTO cli_inspections VALUES ('done', NULL)",
+            "remedial_date_mismatch",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_facilities (opens_min INTEGER, closes_min INTEGER)",
+            "INSERT INTO cli_facilities VALUES (480, NULL)",
+            "companion_pair_mismatch",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_stops (arrival_min INTEGER, departure_min INTEGER)",
+            "INSERT INTO cli_stops VALUES (NULL, NULL)",
+            "either_or_missing",
+            "arrival_min..departure_min",
+        ),
+        (
+            "CREATE TABLE cli_approvals (status TEXT, approved_by TEXT)",
+            "INSERT INTO cli_approvals VALUES ('approved', NULL)",
+            "approval_without_approver",
+            "status..approved_by",
+        ),
+    )
+
+    def test_diagnostics_cli_states_third_family_shares(self) -> None:
+        self.assert_diagnostics(
+            "CREATE TABLE cli_podium (ticket_reference TEXT, note TEXT, owner TEXT)",
+            "INSERT INTO cli_podium VALUES (' TKT-1', ' ', ' '), "
+            "('TKT-2', ' ', 'x'), ('TKT-3', ' ', 'y')",
+            1,
+            {
+                "third_worst_family": "padded_linked_reference",
+                "third_worst_family_share_percent": 20.0,
+                "worst_three_families_share_percent": 100.0,
+                "third_worst_warning_family": None,
+                "worst_three_warning_families_share_percent": 100.0,
+            },
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
