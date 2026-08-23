@@ -116,6 +116,17 @@ class DataQualityMetricsTests(ServiceTestCase):
             "INSERT INTO scratch_count_gauges VALUES (1000001, ' fog'), (900, 'rain')",
             {"capacity_out_of_range": 1, "padded_scenario": 1, "blank_scenario": 0},
         ),
+        (
+            "conditions",
+            "CREATE TABLE scratch_condition_gauges (status TEXT, closed_on TEXT, approved_by TEXT)",
+            "INSERT INTO scratch_condition_gauges VALUES ('closed', NULL, NULL), "
+            "('approved', NULL, NULL)",
+            {
+                "status_date_mismatch": 1,
+                "approval_without_approver": 1,
+                "status_actor_mismatch": 0,
+            },
+        ),
     )
 
     def test_leaf_family_gauges_move_with_their_findings(self) -> None:
