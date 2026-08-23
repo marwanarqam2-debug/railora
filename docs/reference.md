@@ -542,6 +542,16 @@ answer partial; warnings never do.
 | `part_exceeds_whole` | warning | parts larger than the whole they are part of |
 | `identical_pair_ends` | error | pair ends stated as the same end twice |
 | `inverted_deadline_date` | warning | deadlines before the day they run from |
+| `status_date_mismatch` | warning | closed/cleared/lifted/settled status apart from its date |
+| `status_actor_mismatch` | warning | withdrawn/applied status apart from its actor |
+| `scope_target_mismatch` | warning | scope word apart from section, station or code scoped |
+| `remedial_date_mismatch` | warning | remedial status apart from due or done date |
+| `area_target_mismatch` | warning | area word apart from facility, platform or unit named |
+| `kind_measure_mismatch` | warning | kind word apart from height, price or spacing declared |
+| `conditional_link_mismatch` | warning | leg, outcome or result word apart from its link |
+| `companion_pair_mismatch` | warning | companion fields stated one without the other |
+| `either_or_missing` | error | stop with neither time, life with neither bound |
+| `approval_without_approver` | error | approved status with no approver named |
 | `foreign_key` | error | SQLite foreign-key violations |
 
 Every family is stated in `by_check` even at zero, and every
@@ -573,7 +583,15 @@ the whole (`second_worst_family_share_percent`,
 runner-up, margin and worst-two shares inside each
 severity queue (`second_worst_error_family`,
 `worst_warning_margin_share_percent`,
-`worst_two_warning_families_share_percent` and kin). The summary counts (`errors`, `warnings`, `issues`)
+`worst_two_warning_families_share_percent` and kin), and the
+third family with the worst-three share whole and per
+severity queue (`third_worst_family`,
+`third_worst_family_share_percent`,
+`worst_three_families_share_percent`,
+`third_worst_warning_family_share_percent`,
+`worst_three_error_families_share_percent` and kin), so a
+probe can tell a podium of three damaged shapes from a
+tail without dividing the counts itself. The summary counts (`errors`, `warnings`, `issues`)
 always describe the whole database, whatever `--check`,
 `--table` or `--min-severity` narrowed the findings list to,
 and `partial` follows the error total alone.
