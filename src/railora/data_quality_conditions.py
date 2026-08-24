@@ -44,25 +44,6 @@ STATUS_DATES = {
 }
 
 
-def status_date_checks(store: Store, schema: core.Schema) -> list[values.Report]:
-    """Lifecycle statuses and their proving dates, apart.
-
-    A restriction's lifted date is CHECKed present
-    exactly when its status says lifted, a defect's
-    closed date exactly when closed. A stored mismatch
-    is a status advanced by hand without its date, or a
-    date written against a register still in force, yet
-    a board reading either half plans against a closure
-    that never happened or misses one that did while
-    the register counts the row stated. Warning beside
-    the inverted deadline: the row stays addressable,
-    only its stated ending cannot be read.
-    """
-    return core._paired_family(
-        store, schema, tuple(STATUS_DATES), core._value_equivalence(STATUS_DATES)
-    )
-
-
 # Status actors, by the spelling each register uses: a
 # weather notice or reading withdrawn by somebody, a
 # diagram swap applied by somebody. Each migration
@@ -73,23 +54,6 @@ STATUS_ACTORS = {
     ("status", "withdrawn_by"): ("withdrawn", True),
     ("status", "applied_by"): ("applied", True),
 }
-
-
-def status_actor_checks(store: Store, schema: core.Schema) -> list[values.Report]:
-    """Lifecycle statuses and their acting actor, apart.
-
-    A notice's withdrawn-by is CHECKed present exactly
-    when its status says withdrawn, a swap's applied-by
-    exactly when applied. A stored mismatch withdraws a
-    notice in every status list while naming nobody who
-    withdrew it, or names an actor for a swap the
-    register still counts pending. Warning beside the
-    blank actor: the row stays addressable, only its
-    stated action cannot be attributed.
-    """
-    return core._paired_family(
-        store, schema, tuple(STATUS_ACTORS), core._value_equivalence(STATUS_ACTORS)
-    )
 
 
 # Scope targets, by the spelling each register uses: a
@@ -106,24 +70,6 @@ SCOPE_TARGETS = {
 }
 
 
-def scope_target_checks(store: Store, schema: core.Schema) -> list[values.Report]:
-    """Scope words and the target they scope, apart.
-
-    A regime scoped to the network is CHECKed to carry
-    no scope code, a hazard scoped to a section to
-    carry that section. A stored mismatch is a plan
-    scoped everywhere and somewhere at once, yet a
-    board grouping by scope code files it under a
-    place its scope word never stated while the
-    register counts it scoped. Warning beside the
-    blank classification: the row stays addressable,
-    only its stated reach cannot be read.
-    """
-    return core._paired_family(
-        store, schema, tuple(SCOPE_TARGETS), core._value_equivalence(SCOPE_TARGETS)
-    )
-
-
 # Remedial dates, by the spelling the inspection
 # registers use: no remedial work means no due date,
 # remedial work done means a done date. Each migration
@@ -134,24 +80,6 @@ REMEDIAL_DATES = {
     ("remedial_status", "remedial_due_on"): ("none", False),
     ("remedial_status", "remedial_done_on"): ("done", True),
 }
-
-
-def remedial_date_checks(store: Store, schema: core.Schema) -> list[values.Report]:
-    """Remedial statuses and their due or done dates, apart.
-
-    An inspection's remedial due date is CHECKed absent
-    exactly when no remedy is owed, its done date
-    present exactly when the remedy is done. A stored
-    mismatch leaves a defect board chasing a remedy
-    with no due date, or reading a completion the
-    status still counts outstanding, while the
-    register counts the inspection stated. Warning
-    beside the status date: the row stays addressable,
-    only its stated remedy cannot be planned against.
-    """
-    return core._paired_family(
-        store, schema, tuple(REMEDIAL_DATES), core._value_equivalence(REMEDIAL_DATES)
-    )
 
 
 # Area targets, by the spelling each register uses: a
@@ -165,24 +93,6 @@ AREA_TARGETS = {
     ("area", "platform"): ("platform", True),
     ("area", "retail_unit_code"): ("retail", True),
 }
-
-
-def area_target_checks(store: Store, schema: core.Schema) -> list[values.Report]:
-    """Area words and the target they name, apart.
-
-    A crowd count's platform is CHECKed present
-    exactly when its area says platform, a cleaning
-    inspection's facility exactly when its area says
-    facility. A stored mismatch is a count taken
-    somewhere the register refuses to say, yet a board
-    grouping by platform files it apart from every
-    platform total while the register counts it taken.
-    Warning beside the scope target: the row stays
-    addressable, only its stated place cannot be read.
-    """
-    return core._paired_family(
-        store, schema, tuple(AREA_TARGETS), core._value_equivalence(AREA_TARGETS)
-    )
 
 
 # Kind measures, by the spelling each register uses: a
@@ -202,24 +112,6 @@ KIND_MEASURES = {
 }
 
 
-def kind_measure_checks(store: Store, schema: core.Schema) -> list[values.Report]:
-    """Kind words and the measure they declare, apart.
-
-    A restriction's gauge height is CHECKed present
-    exactly when its kind says gauge, a delivery's
-    unit price exactly when its kind says delivery. A
-    stored mismatch prices a movement that is not a
-    delivery, or restricts a gauge it never states,
-    while the register counts the row classified.
-    Warning beside the area target: the row stays
-    addressable, only its stated measure cannot be
-    judged against.
-    """
-    return core._paired_family(
-        store, schema, tuple(KIND_MEASURES), core._value_equivalence(KIND_MEASURES)
-    )
-
-
 # Conditional links, by the spelling each register
 # uses: a service leg names its service, a penalty
 # outcome its penalty reference, a valid ticket result
@@ -233,22 +125,28 @@ CONDITIONAL_LINKS = {
 }
 
 
-def conditional_link_checks(store: Store, schema: core.Schema) -> list[values.Report]:
-    """Kind, outcome and result words and their links, apart.
+def _equivalence_runner(stated: dict[tuple[str, str], tuple[str, bool]]):
+    """One conditional family over its declared pairs, stated once.
 
-    A diagram leg's service is CHECKed present exactly
-    when its leg kind says service, a ticket outcome's
-    penalty reference exactly when the outcome says
-    penalty. A stored mismatch diagrams a service leg
-    no timetable holds, or fines a passenger against
-    a reference that was never issued, while the
-    register counts the row stated. Warning beside
-    the kind measure: the row stays addressable, only
-    its stated link cannot be followed.
+    The seven equivalence families differ only in the pairs
+    they declare above; stating the runner once keeps each
+    family its table and the comment that justifies it,
+    rather than a restated walk per family.
     """
-    return core._paired_family(
-        store, schema, tuple(CONDITIONAL_LINKS), core._value_equivalence(CONDITIONAL_LINKS)
-    )
+
+    def runner(store: Store, schema: core.Schema) -> list[values.Report]:
+        return core._paired_family(store, schema, tuple(stated), core._value_equivalence(stated))
+
+    return runner
+
+
+status_date_checks = _equivalence_runner(STATUS_DATES)
+status_actor_checks = _equivalence_runner(STATUS_ACTORS)
+scope_target_checks = _equivalence_runner(SCOPE_TARGETS)
+remedial_date_checks = _equivalence_runner(REMEDIAL_DATES)
+area_target_checks = _equivalence_runner(AREA_TARGETS)
+kind_measure_checks = _equivalence_runner(KIND_MEASURES)
+conditional_link_checks = _equivalence_runner(CONDITIONAL_LINKS)
 
 
 # Companion pairs, by the spellings the registers use:
