@@ -257,6 +257,44 @@ def _share_percent(part: int, whole: int) -> float:
     return round(part * 100 / whole, 1) if whole else 0.0
 
 
+def _state_ranked(
+    summary: values.Report,
+    infix: str,
+    ranked: tuple[values.Report | None, values.Report | None, values.Report | None, int, int, int],
+    whole: int,
+) -> None:
+    """One queue's ranked concentration fields, stated once.
+
+    The whole catalogue and each severity queue state the
+    same podium -- worst, runner-up and third named with
+    counts and shares, the margin, the worst two and
+    three together -- differing only in the infix their
+    field names carry and the total shares divide by.
+    """
+    worst, second, third, worst_issues, second_issues, third_issues = ranked
+    places = (
+        (f"worst{infix}_family", worst, worst_issues),
+        (f"second_worst{infix}_family", second, second_issues),
+        (f"third_worst{infix}_family", third, third_issues),
+    )
+    for field, entry, issues in places:
+        summary[field] = entry["check"] if entry is not None else None
+        summary[f"{field}_issues"] = issues
+        summary[f"{field}_share_percent"] = _share_percent(issues, whole)
+    margin = worst_issues - second_issues
+    # The whole catalogue spells its margin beside the
+    # worst family; a queue spells it beside the queue.
+    margin_infix = infix or "_family"
+    summary[f"worst{margin_infix}_margin_issues"] = margin
+    summary[f"worst{margin_infix}_margin_share_percent"] = _share_percent(margin, whole)
+    summary[f"worst_two{infix}_families_share_percent"] = _share_percent(
+        worst_issues + second_issues, whole
+    )
+    summary[f"worst_three{infix}_families_share_percent"] = _share_percent(
+        worst_issues + second_issues + third_issues, whole
+    )
+
+
 def coherence_summary(quality: values.Report) -> values.Report:
     """How the coherence findings spread across the catalogue.
 
@@ -362,30 +400,17 @@ def coherence_summary(quality: values.Report) -> values.Report:
     # is stated beside the error share.
     summary["clean_family_share_percent"] = _share_percent(len(clean), len(entries))
     summary["total_issues"] = total_issues
-    summary["worst_family"] = worst["check"] if worst is not None else None
     summary["worst_family_severity"] = worst["severity"] if worst is not None else None
-    summary["worst_family_issues"] = worst_issues
     # The concentration as a proportion: the dirty-family
-    # share says how widely findings spread, this says how
-    # much of the total the single worst family carries, so
-    # a probe can tell one damaged shape from a restore
-    # without dividing the counts itself.
-    summary["worst_family_share_percent"] = _share_percent(worst_issues, total_issues)
-    summary["second_worst_family"] = runner_up["check"] if runner_up is not None else None
-    summary["second_worst_family_issues"] = runner_up_issues
-    summary["worst_family_margin_issues"] = worst_issues - runner_up_issues
-    summary["second_worst_family_share_percent"] = _share_percent(runner_up_issues, total_issues)
-    summary["worst_family_margin_share_percent"] = _share_percent(
-        worst_issues - runner_up_issues, total_issues
-    )
-    summary["worst_two_families_share_percent"] = _share_percent(
-        worst_issues + runner_up_issues, total_issues
-    )
-    summary["third_worst_family"] = third["check"] if third is not None else None
-    summary["third_worst_family_issues"] = third_issues
-    summary["third_worst_family_share_percent"] = _share_percent(third_issues, total_issues)
-    summary["worst_three_families_share_percent"] = _share_percent(
-        worst_issues + runner_up_issues + third_issues, total_issues
+    # share says how widely findings spread, the podium
+    # shares say how much of the total the worst families
+    # carry, so a probe can tell one damaged shape from a
+    # restore without dividing the counts itself.
+    _state_ranked(
+        summary,
+        "",
+        (worst, runner_up, third, worst_issues, runner_up_issues, third_issues),
+        total_issues,
     )
     # Per severity, stated in one walk: the worst family
     # named with its count, the queue's issues and their
@@ -398,40 +423,14 @@ def coherence_summary(quality: values.Report) -> values.Report:
     # shares, so a tie inside one queue is told apart
     # from a rout without dividing the counts itself.
     for severity in ("error", "warning"):
-        named, second, third, worst_issues, second_issues, third_issues = _ranked(
-            split[severity][0]
-        )
+        ranked = _ranked(split[severity][0])
         queue_issues = issues_by_severity[severity]
-        summary[f"worst_{severity}_family"] = named["check"] if named is not None else None
-        summary[f"worst_{severity}_family_issues"] = worst_issues
         summary[f"{severity}_issues"] = queue_issues
         summary[f"{severity}_issue_share_percent"] = _share_percent(queue_issues, total_issues)
-        summary[f"worst_{severity}_family_share_percent"] = _share_percent(
-            worst_issues, queue_issues
-        )
         summary[f"worst_{severity}_family_total_share_percent"] = _share_percent(
-            worst_issues, total_issues
+            ranked[3], total_issues
         )
-        summary[f"second_worst_{severity}_family"] = second["check"] if second is not None else None
-        summary[f"second_worst_{severity}_family_issues"] = second_issues
-        summary[f"worst_{severity}_margin_issues"] = worst_issues - second_issues
-        summary[f"second_worst_{severity}_family_share_percent"] = _share_percent(
-            second_issues, queue_issues
-        )
-        summary[f"worst_{severity}_margin_share_percent"] = _share_percent(
-            worst_issues - second_issues, queue_issues
-        )
-        summary[f"worst_two_{severity}_families_share_percent"] = _share_percent(
-            worst_issues + second_issues, queue_issues
-        )
-        summary[f"third_worst_{severity}_family"] = third["check"] if third is not None else None
-        summary[f"third_worst_{severity}_family_issues"] = third_issues
-        summary[f"third_worst_{severity}_family_share_percent"] = _share_percent(
-            third_issues, queue_issues
-        )
-        summary[f"worst_three_{severity}_families_share_percent"] = _share_percent(
-            worst_issues + second_issues + third_issues, queue_issues
-        )
+        _state_ranked(summary, f"_{severity}", ranked, queue_issues)
     return summary
 
 
