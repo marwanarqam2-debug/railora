@@ -114,6 +114,21 @@ class ScratchCase(RailoraTestCase):
         self.assertEqual({str(f["severity"]) for f in found}, {severity})
         self.assertEqual(report["partial"], partial)
 
+    def expect_scenarios(self, scenarios: tuple[tuple[object, ...], ...]) -> None:
+        """Family scenarios stated as a table, judged one by one.
+
+        Each row is a scratch register, its corrupt rows, the
+        family claiming the shape, its counts, severity and
+        partial verdict. A fresh register per row keeps the
+        verdict the row's own, the same reason the CLI
+        dispatch scenarios reset between rows.
+        """
+        for ddl, rows, family, counts, severity, partial in scenarios:
+            with self.subTest(family=family, ddl=ddl):
+                self.tearDown()
+                self.setUp()
+                self.expect(ddl, rows, family, counts, severity, partial=partial)  # type: ignore[arg-type]
+
     def left_to(self, ddl: str, rows: str, family: str, neighbour: str) -> None:
         """The family leaves the shape to the neighbour claiming it."""
         report, found = self.judge(ddl, rows, family)
