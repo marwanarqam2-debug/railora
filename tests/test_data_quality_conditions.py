@@ -14,7 +14,7 @@ from railora import data_quality_conditions as conditions
 from railora_fixtures import RailoraTestCase
 from test_data_quality_refs import ScratchCase, assert_families_wired, assert_only_error_family
 
-# (ddl, rows, family, counts, severity, partial) per shape.
+# (ddl, rows, family, counts) per shape; severity follows the table.
 WARNING_SCENARIOS = (
     (
         "CREATE TABLE scratch_defects_closed (status TEXT, closed_on TEXT)",
@@ -22,8 +22,6 @@ WARNING_SCENARIOS = (
         "('open', '2027-01-05'), ('closed', '2027-01-06'), ('open', NULL)",
         "status_date_mismatch",
         {"status..closed_on": 2},
-        "warning",
-        False,
     ),
     (
         "CREATE TABLE scratch_restrictions_lifted (status TEXT, lifted_on TEXT, settled_on TEXT)",
@@ -31,8 +29,6 @@ WARNING_SCENARIOS = (
         "('active', '2027-02-01', NULL), ('settled', NULL, NULL)",
         "status_date_mismatch",
         {"status..lifted_on": 2, "status..settled_on": 1},
-        "warning",
-        False,
     ),
     (
         "CREATE TABLE scratch_notices_withdrawn (status TEXT, withdrawn_by TEXT)",
@@ -40,16 +36,12 @@ WARNING_SCENARIOS = (
         "('live', 'sam'), ('withdrawn', 'sam'), ('live', NULL)",
         "status_actor_mismatch",
         {"status..withdrawn_by": 2},
-        "warning",
-        False,
     ),
     (
         "CREATE TABLE scratch_swaps_applied (status TEXT, applied_by TEXT)",
         "INSERT INTO scratch_swaps_applied VALUES ('applied', NULL), ('pending', 'pat')",
         "status_actor_mismatch",
         {"status..applied_by": 2},
-        "warning",
-        False,
     ),
     (
         "CREATE TABLE scratch_regimes_scoped (scope_kind TEXT, scope_code TEXT)",
@@ -57,8 +49,6 @@ WARNING_SCENARIOS = (
         "('station', NULL), ('network', NULL), ('station', 'ALP')",
         "scope_target_mismatch",
         {"scope_kind..scope_code": 2},
-        "warning",
-        False,
     ),
     (
         "CREATE TABLE scratch_hazards_scoped (scope TEXT, section_id INTEGER, station_code TEXT)",
@@ -66,8 +56,6 @@ WARNING_SCENARIOS = (
         "('station', 4, NULL), ('section', 4, NULL)",
         "scope_target_mismatch",
         {"scope..section_id": 2, "scope..station_code": 1},
-        "warning",
-        False,
     ),
     (
         "CREATE TABLE scratch_inspections_remedial (remedial_status TEXT, "
@@ -77,8 +65,6 @@ WARNING_SCENARIOS = (
         "('none', NULL, NULL), ('done', '2027-04-01', '2027-03-30')",
         "remedial_date_mismatch",
         {"remedial_status..remedial_due_on": 1, "remedial_status..remedial_done_on": 1},
-        "warning",
-        False,
     ),
     (
         "CREATE TABLE scratch_crowds_area (area TEXT, platform INTEGER)",
@@ -86,8 +72,6 @@ WARNING_SCENARIOS = (
         "('concourse', 2), ('platform', 2), ('concourse', NULL)",
         "area_target_mismatch",
         {"area..platform": 2},
-        "warning",
-        False,
     ),
     (
         "CREATE TABLE scratch_cleaning_area (area TEXT, facility_code TEXT, retail_unit_code TEXT)",
@@ -95,8 +79,6 @@ WARNING_SCENARIOS = (
         "('retail', 'F1', NULL), ('facility', 'F1', NULL)",
         "area_target_mismatch",
         {"area..facility_code": 2, "area..retail_unit_code": 1},
-        "warning",
-        False,
     ),
     (
         "CREATE TABLE scratch_restrictions_kind (kind TEXT, max_height_mm INTEGER)",
@@ -104,8 +86,6 @@ WARNING_SCENARIOS = (
         "('speed', 4000), ('gauge', 4000), ('speed', NULL)",
         "kind_measure_mismatch",
         {"kind..max_height_mm": 2},
-        "warning",
-        False,
     ),
     (
         "CREATE TABLE scratch_sections_kind (kind TEXT, contact_height_mm INTEGER, "
@@ -120,8 +100,6 @@ WARNING_SCENARIOS = (
             "kind..unit_price_cents_per_litre": 2,
             "system..spacing_m": 1,
         },
-        "warning",
-        False,
     ),
     (
         "CREATE TABLE scratch_legs_kind (leg_kind TEXT, service_id INTEGER)",
@@ -129,8 +107,6 @@ WARNING_SCENARIOS = (
         "('empty', 7), ('service', 7), ('empty', NULL)",
         "conditional_link_mismatch",
         {"leg_kind..service_id": 2},
-        "warning",
-        False,
     ),
     (
         "CREATE TABLE scratch_inspections_link (outcome TEXT, penalty_reference TEXT, "
@@ -141,8 +117,6 @@ WARNING_SCENARIOS = (
         "('penalty', 'PEN-1', 'valid', NULL)",
         "conditional_link_mismatch",
         {"outcome..penalty_reference": 2, "result..reason": 2},
-        "warning",
-        False,
     ),
     (
         "CREATE TABLE scratch_facilities_window (opens_min INTEGER, closes_min INTEGER)",
@@ -150,8 +124,6 @@ WARNING_SCENARIOS = (
         "(NULL, 1080), (480, 1080), (NULL, NULL)",
         "companion_pair_mismatch",
         {"opens_min..closes_min": 2},
-        "warning",
-        False,
     ),
     (
         "CREATE TABLE scratch_events_companion (cleared_on TEXT, cleared_min INTEGER, "
@@ -166,8 +138,6 @@ WARNING_SCENARIOS = (
             "applied_by..applied_at": 1,
             "published_by..published_at": 1,
         },
-        "warning",
-        False,
     ),
 )
 
@@ -178,16 +148,12 @@ ERROR_SCENARIOS = (
         "(NULL, 605), (600, 605)",
         "either_or_missing",
         {"arrival_min..departure_min": 1},
-        "error",
-        True,
     ),
     (
         "CREATE TABLE scratch_components_life (life_km INTEGER, life_days INTEGER)",
         "INSERT INTO scratch_components_life VALUES (NULL, NULL), (100000, NULL)",
         "either_or_missing",
         {"life_km..life_days": 1},
-        "error",
-        True,
     ),
     (
         "CREATE TABLE scratch_plans_approved (status TEXT, approved_by TEXT)",
@@ -195,8 +161,6 @@ ERROR_SCENARIOS = (
         "('approved', ' '), ('approved', 'sam'), ('draft', NULL)",
         "approval_without_approver",
         {"status..approved_by": 2},
-        "error",
-        True,
     ),
 )
 
@@ -292,10 +256,10 @@ class ConditionFamilyWiringTests(RailoraTestCase):
 
 class ConditionScenarioTests(ScratchCase):
     def test_warning_condition_scenarios_warn(self) -> None:
-        self.expect_scenarios(WARNING_SCENARIOS)
+        self.expect_scenarios(tuple((*row, "warning", False) for row in WARNING_SCENARIOS))
 
     def test_error_condition_scenarios_answer_partial(self) -> None:
-        self.expect_scenarios(ERROR_SCENARIOS)
+        self.expect_scenarios(tuple((*row, "error", True) for row in ERROR_SCENARIOS))
 
     def test_stated_conditions_are_honest(self) -> None:
         for ddl, rows, family in CLEAN_SCENARIOS:
