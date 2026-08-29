@@ -243,12 +243,16 @@ def _ranked(
     family's name.
     """
     ranked = sorted(entries, key=_entry_issues, reverse=True)
-    places = [ranked[index] if len(ranked) > index else None for index in range(3)]
+    worst = ranked[0] if ranked else None
+    runner_up = ranked[1] if len(ranked) > 1 else None
+    third = ranked[2] if len(ranked) > 2 else None
     return (
-        places[0],
-        places[1],
-        places[2],
-        *(_entry_issues(place) if place is not None else 0 for place in places),
+        worst,
+        runner_up,
+        third,
+        _entry_issues(worst) if worst is not None else 0,
+        _entry_issues(runner_up) if runner_up is not None else 0,
+        _entry_issues(third) if third is not None else 0,
     )
 
 
