@@ -6,6 +6,24 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.97.0] - 2023-12-27
+
+### Added
+- Ten conditional coherence families in `data_quality_conditions`:
+  status/scope/remedial/area/kind words apart from their companion
+  date, actor, target, measure or link, companion pairs stated
+  one without the other, either-or fields stated as neither, and
+  approvals with no approver named. Each pairing is claimed only
+  where every register holding both columns declares the same
+  equivalence CHECK.
+- Diagnostics `coherence_summary` third family and worst-three
+  shares, whole and per severity queue.
+
+### Changed
+- Equivalence runners, ranked concentration fields and condition
+  test scenarios each stated once instead of restated per family.
+
+
 ## [0.96.0] - 2023-12-27
 
 ### Added
