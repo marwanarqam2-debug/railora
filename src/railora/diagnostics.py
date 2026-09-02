@@ -231,29 +231,23 @@ def _entry_issues(entry: values.Report) -> int:
 
 def _ranked(
     entries: list[values.Report],
-) -> tuple[values.Report | None, values.Report | None, values.Report | None, int, int, int]:
-    """Worst, runner-up and third entries with counts, stated once.
+) -> list[tuple[values.Report | None, int]]:
+    """The four worst entries with counts, stated once.
 
     The whole catalogue and each severity queue state the
-    same concentration -- worst, runner-up, third, the
-    margins, the three together -- so the ranking is
+    same concentration -- worst through fourth, the
+    margin, the podium together -- so the ranking is
     judged here and each caller states only its field
     names. A tie states margin zero rather than hiding
-    the second or third damaged shape behind the first
-    family's name.
+    the next damaged shape behind the first family's
+    name, and a queue with fewer dirty families states
+    the empty places rather than shortening the podium.
     """
-    ranked = sorted(entries, key=_entry_issues, reverse=True)
-    worst = ranked[0] if ranked else None
-    runner_up = ranked[1] if len(ranked) > 1 else None
-    third = ranked[2] if len(ranked) > 2 else None
-    return (
-        worst,
-        runner_up,
-        third,
-        _entry_issues(worst) if worst is not None else 0,
-        _entry_issues(runner_up) if runner_up is not None else 0,
-        _entry_issues(third) if third is not None else 0,
-    )
+    ranked = sorted(entries, key=_entry_issues, reverse=True)[:4]
+    podium: list[tuple[values.Report | None, int]] = [
+        (entry, _entry_issues(entry)) for entry in ranked
+    ]
+    return podium + [(None, 0)] * (4 - len(podium))
 
 
 def _share_percent(part: int, whole: int) -> float:
@@ -264,39 +258,33 @@ def _share_percent(part: int, whole: int) -> float:
 def _state_ranked(
     summary: values.Report,
     infix: str,
-    ranked: tuple[values.Report | None, values.Report | None, values.Report | None, int, int, int],
+    ranked: list[tuple[values.Report | None, int]],
     whole: int,
 ) -> None:
     """One queue's ranked concentration fields, stated once.
 
     The whole catalogue and each severity queue state the
-    same podium -- worst, runner-up and third named with
-    counts and shares, the margin, the worst two and
-    three together -- differing only in the infix their
+    same podium -- worst through fourth named with counts
+    and shares, the margin, the worst two, three and
+    four together -- differing only in the infix their
     field names carry and the total shares divide by.
     """
-    worst, second, third, worst_issues, second_issues, third_issues = ranked
-    places = (
-        (f"worst{infix}_family", worst, worst_issues),
-        (f"second_worst{infix}_family", second, second_issues),
-        (f"third_worst{infix}_family", third, third_issues),
-    )
-    for field, entry, issues in places:
+    places = ("worst", "second_worst", "third_worst", "fourth_worst")
+    for place, (entry, issues) in zip(places, ranked, strict=True):
+        field = f"{place}{infix}_family"
         summary[field] = entry["check"] if entry is not None else None
         summary[f"{field}_issues"] = issues
         summary[f"{field}_share_percent"] = _share_percent(issues, whole)
-    margin = worst_issues - second_issues
+    margin = ranked[0][1] - ranked[1][1]
     # The whole catalogue spells its margin beside the
     # worst family; a queue spells it beside the queue.
     margin_infix = infix or "_family"
     summary[f"worst{margin_infix}_margin_issues"] = margin
     summary[f"worst{margin_infix}_margin_share_percent"] = _share_percent(margin, whole)
-    summary[f"worst_two{infix}_families_share_percent"] = _share_percent(
-        worst_issues + second_issues, whole
-    )
-    summary[f"worst_three{infix}_families_share_percent"] = _share_percent(
-        worst_issues + second_issues + third_issues, whole
-    )
+    for count, word in ((2, "two"), (3, "three"), (4, "four")):
+        summary[f"worst_{word}{infix}_families_share_percent"] = _share_percent(
+            sum(issues for _entry, issues in ranked[:count]), whole
+        )
 
 
 def coherence_summary(quality: values.Report) -> values.Report:
@@ -370,7 +358,8 @@ def coherence_summary(quality: values.Report) -> values.Report:
         )
         for severity in ("error", "warning")
     }
-    worst, runner_up, third, worst_issues, runner_up_issues, third_issues = _ranked(dirty)
+    ranked = _ranked(dirty)
+    worst = ranked[0][0]
     issues_by_severity = {
         severity: sum(_entry_issues(entry) for entry in dirty_entries)
         for severity, (dirty_entries, _clean_entries) in split.items()
@@ -410,12 +399,7 @@ def coherence_summary(quality: values.Report) -> values.Report:
     # shares say how much of the total the worst families
     # carry, so a probe can tell one damaged shape from a
     # restore without dividing the counts itself.
-    _state_ranked(
-        summary,
-        "",
-        (worst, runner_up, third, worst_issues, runner_up_issues, third_issues),
-        total_issues,
-    )
+    _state_ranked(summary, "", ranked, total_issues)
     # Per severity, stated in one walk: the worst family
     # named with its count, the queue's issues and their
     # share of the whole, the worst family's concentration
@@ -432,7 +416,7 @@ def coherence_summary(quality: values.Report) -> values.Report:
         summary[f"{severity}_issues"] = queue_issues
         summary[f"{severity}_issue_share_percent"] = _share_percent(queue_issues, total_issues)
         summary[f"worst_{severity}_family_total_share_percent"] = _share_percent(
-            ranked[3], total_issues
+            ranked[0][1], total_issues
         )
         _state_ranked(summary, f"_{severity}", ranked, queue_issues)
     return summary
