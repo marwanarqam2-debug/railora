@@ -630,3 +630,81 @@ class SeverityRunnerUpTests(SummaryCase):
                 "second_worst_error_family": None,
             },
         )
+
+
+class ThirdFamilyTests(SummaryCase):
+    """The third family and the worst-three share, whole and per queue."""
+
+    def test_clean_bundle_states_no_third_family(self) -> None:
+        self.assert_fields(
+            self.summary(),
+            {
+                "third_worst_family": None,
+                "third_worst_family_issues": 0,
+                "third_worst_family_share_percent": 0.0,
+                "worst_three_families_share_percent": 0.0,
+                "third_worst_error_family": None,
+                "third_worst_warning_family": None,
+                "worst_three_error_families_share_percent": 0.0,
+                "worst_three_warning_families_share_percent": 0.0,
+            },
+        )
+
+    def test_two_dirty_families_state_no_third(self) -> None:
+        pair = self.scratch_summary(
+            "CREATE TABLE scratch_third_pair (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO scratch_third_pair VALUES (' TKT-1', ' '), ('TKT-2', ' ')",
+        )
+        self.assert_fields(
+            pair,
+            {
+                "third_worst_family": None,
+                "third_worst_family_issues": 0,
+                "worst_three_families_share_percent": 100.0,
+            },
+        )
+
+    def test_podium_families_carry_the_whole_share(self) -> None:
+        podium = self.scratch_summary(
+            "CREATE TABLE scratch_third_podium (ticket_reference TEXT, note TEXT, "
+            "owner TEXT, adjustment_bp INTEGER)",
+            "INSERT INTO scratch_third_podium VALUES "
+            "(' TKT-1', ' ', ' ', 0), ('TKT-2', ' ', 'x', 100), "
+            "('TKT-3', ' ', 'y', 100), ('TKT-4', 'n', 'z', 100)",
+        )
+        self.assert_fields(
+            podium,
+            {
+                "worst_family": "blank_annotation",
+                "worst_family_issues": 3,
+                "third_worst_family_issues": 1,
+                "total_issues": 6,
+                "third_worst_family_share_percent": 16.7,
+                "worst_three_families_share_percent": 83.3,
+            },
+        )
+        self.assertNotIn(
+            podium["third_worst_family"],
+            {podium["worst_family"], podium["second_worst_family"]},
+        )
+
+    def test_third_family_per_severity_queue(self) -> None:
+        mixed = self.scratch_summary(
+            "CREATE TABLE scratch_third_queues (ticket_reference TEXT, note TEXT, "
+            "owner TEXT, cause TEXT)",
+            "INSERT INTO scratch_third_queues VALUES "
+            "(' TKT-1', ' ', ' ', ' '), ('TKT-2', ' ', 'x', 'fault'), "
+            "('TKT-3', ' ', 'y', 'fault')",
+        )
+        self.assert_fields(
+            mixed,
+            {
+                "third_worst_error_family": None,
+                "third_worst_error_family_issues": 0,
+                "worst_three_error_families_share_percent": 100.0,
+                "third_worst_warning_family": "blank_vocabulary_spelling",
+                "third_worst_warning_family_issues": 1,
+                "third_worst_warning_family_share_percent": 20.0,
+                "worst_three_warning_families_share_percent": 100.0,
+            },
+        )

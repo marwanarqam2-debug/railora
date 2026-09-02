@@ -382,3 +382,50 @@ def _inverted_date_pair(start: str, end: str) -> str:
         f'AND "{start}" = date("{start}") AND "{end}" = date("{end}") '
         f'AND "{end}" < "{start}"'
     )
+
+
+def _value_equivalence(
+    stated: dict[tuple[str, str], tuple[str, bool]],
+) -> Callable[[str, str], str]:
+    """A word stated exactly when its companion is, stated once.
+
+    A closed status with its closed date, a network scope
+    with no scope code, a valid result with no reason:
+    each family declares its pairs and the word each pair
+    states, and whether that word means the companion is
+    present or absent. This states the mismatch -- word
+    without companion, or companion without word -- so a
+    conditional family cannot judge one direction only.
+    """
+
+    def condition(word: str, companion: str) -> str:
+        value, present = stated[(word, companion)]
+        stated_word = f"\"{word}\" = '{value}'"
+        stated_companion = f'"{companion}" IS NOT NULL'
+        if not present:
+            stated_companion = f'"{companion}" IS NULL'
+        return f"({stated_word}) <> ({stated_companion})"
+
+    return condition
+
+
+def _presence_mismatch(start: str, end: str) -> str:
+    """Companions stated one without the other, stated once.
+
+    An opening minute without its closing, an actor
+    without the stamp of their action: the pair is
+    declared together or not at all, so exactly one
+    present is the mismatch, whichever half survived.
+    """
+    return f'("{start}" IS NULL) <> ("{end}" IS NULL)'
+
+
+def _both_absent(start: str, end: str) -> str:
+    """Either-or companions stated as neither, stated once.
+
+    A stop with no arrival and no departure, a life with
+    no kilometres and no days: at least one is declared,
+    so both absent is the mismatch. Both present is a
+    stated fact, never judged here.
+    """
+    return f'"{start}" IS NULL AND "{end}" IS NULL'

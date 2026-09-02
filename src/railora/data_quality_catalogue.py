@@ -183,6 +183,16 @@ FAMILY_DESCRIPTIONS = {
     "part_exceeds_whole": "parts larger than the whole they are part of",
     "identical_pair_ends": "origin and destination, requester and authoriser, stated the same",
     "inverted_deadline_date": "expiry or due dates stated before the day they run from",
+    "status_date_mismatch": "closed, cleared, lifted or settled statuses apart from their date",
+    "status_actor_mismatch": "withdrawn or applied statuses apart from the actor who acted",
+    "scope_target_mismatch": "scope words apart from the section, station or code they scope",
+    "remedial_date_mismatch": "remedial statuses apart from their due or done date",
+    "area_target_mismatch": "area words apart from the facility, platform or unit they name",
+    "kind_measure_mismatch": "kind words apart from the height, price or spacing they declare",
+    "conditional_link_mismatch": "leg, outcome or result words apart from the link they state",
+    "companion_pair_mismatch": "companion fields stated one without the other, a window one-ended",
+    "either_or_missing": "stops with neither arrival nor departure, lives with neither bound",
+    "approval_without_approver": "approved statuses with no approver named, authority unexercised",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 
