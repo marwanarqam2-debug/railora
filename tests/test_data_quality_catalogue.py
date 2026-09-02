@@ -16,6 +16,7 @@ from railora.data_quality_bounds import BOUNDS_FAMILIES
 from railora.data_quality_conditions import CONDITION_FAMILIES
 from railora.data_quality_counts import COUNT_FAMILIES
 from railora.data_quality_extents import EXTENTS_FAMILIES
+from railora.data_quality_implications import IMPLICATION_FAMILIES
 from railora.data_quality_gauges import GAUGE_FAMILIES
 from railora.data_quality_limits import LIMITS_FAMILIES
 from railora.data_quality_magnitudes import MAGNITUDE_FAMILIES
@@ -279,6 +280,16 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "companion_pair_mismatch": "warning",
         "either_or_missing": "error",
         "approval_without_approver": "error",
+        "status_reason_missing": "warning",
+        "status_evidence_missing": "warning",
+        "kind_requirement_missing": "warning",
+        "trigger_link_missing": "warning",
+        "explanation_missing": "warning",
+        "exactly_one_link": "error",
+        "at_least_one_link": "error",
+        "inverted_window_minute": "warning",
+        "inverted_event_date": "warning",
+        "measure_order_inverted": "warning",
         "foreign_key": "error",
     }
 
@@ -510,7 +521,7 @@ LEAF_DEPTH = (
     (
         "Conditions",
         CONDITION_FAMILIES,
-        "foreign_key",
+        "status_reason_missing",
         {"either_or_missing", "approval_without_approver"},
         {
             "status_date_mismatch": "apart",
@@ -518,6 +529,19 @@ LEAF_DEPTH = (
             "companion_pair_mismatch": "without the other",
             "either_or_missing": "neither",
             "approval_without_approver": "no approver",
+        },
+    ),
+    (
+        "Implications",
+        IMPLICATION_FAMILIES,
+        "foreign_key",
+        {"exactly_one_link", "at_least_one_link"},
+        {
+            "status_reason_missing": "no reason",
+            "exactly_one_link": "exactly one",
+            "at_least_one_link": "none",
+            "inverted_window_minute": "before they open",
+            "measure_order_inverted": "backwards",
         },
     ),
 )

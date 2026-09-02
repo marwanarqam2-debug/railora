@@ -429,3 +429,94 @@ def _both_absent(start: str, end: str) -> str:
     stated fact, never judged here.
     """
     return f'"{start}" IS NULL AND "{end}" IS NULL'
+
+
+def _word_requires(
+    stated: dict[tuple[str, str], tuple[tuple[str, ...], str, bool]],
+) -> Callable[[str, str], str]:
+    """A stated word requiring its companion, stated once.
+
+    Where the conditional families judge an equivalence --
+    word exactly when companion -- an implication judges
+    one direction only: an escalated case owes its reason,
+    a neutral section owes no feeder, a result that is not
+    a pass owes its findings. Each family declares its
+    pairs, the words that trigger the requirement (or, with
+    the negate flag, the one word that excuses it) and
+    what the companion must be -- present, absent or
+    non-blank -- and this states the breach, so an
+    implication cannot quietly judge the converse a
+    neighbouring register states honestly.
+    """
+
+    def condition(word: str, companion: str) -> str:
+        values, requirement, negate = stated[(word, companion)]
+        listed = ", ".join(f"'{value}'" for value in values)
+        trigger = f'"{word}" NOT IN ({listed})' if negate else f'"{word}" IN ({listed})'
+        breach = {
+            "present": f'"{companion}" IS NULL',
+            "absent": f'"{companion}" IS NOT NULL',
+            "nonblank": f"trim(coalesce(\"{companion}\", '')) = ''",
+        }[requirement]
+        return f"({trigger}) AND ({breach})"
+
+    return condition
+
+
+def _group_family(
+    store: Store,
+    schema: Schema,
+    groups: tuple[tuple[str, ...], ...],
+    condition: Callable[[tuple[str, ...]], str],
+) -> list[values.Report]:
+    """One check family over declared column groups, stated once.
+
+    An invoice line naming exactly one of consignment,
+    flow or lease, an action naming at least one of its
+    hazard, incident or review: the group is the unit,
+    not the pair, so the walk matches tables holding
+    every column of a group and findings spell the group
+    joined, beside the pair spelling.
+    """
+    return _count_family(
+        store,
+        [
+            (table, "+".join(group), condition(group))
+            for group in groups
+            for table, columns in schema.items()
+            if all(column in columns for column in group)
+        ],
+    )
+
+
+def _present_count(group: tuple[str, ...]) -> str:
+    """How many of a group are stated, as a SQL sum."""
+    return " + ".join(f'("{column}" IS NOT NULL)' for column in group)
+
+
+def _not_exactly_one(group: tuple[str, ...]) -> str:
+    """A group stated as none, or as more than one."""
+    return f"({_present_count(group)}) <> 1"
+
+
+def _none_present(group: tuple[str, ...]) -> str:
+    """A group stated as none of its members."""
+    return f"({_present_count(group)}) = 0"
+
+
+def _ordered_pair(strict: bool) -> Callable[[str, str], str]:
+    """An ordered pair stated backwards, stated once.
+
+    A facility window closes after it opens, a gust is at
+    least its wind, an advance window's maximum is at
+    least its minimum: each family declares its pairs and
+    whether equality is a stated fact or a window with no
+    width, and this states the inversion. An unset end
+    stays unjudged, as absence is a stated scope.
+    """
+    operator = "<=" if strict else "<"
+
+    def condition(start: str, end: str) -> str:
+        return f'"{start}" IS NOT NULL AND "{end}" IS NOT NULL AND "{end}" {operator} "{start}"'
+
+    return condition

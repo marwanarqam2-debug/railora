@@ -22,6 +22,7 @@ from railora import data_quality_counts as counts
 from railora import data_quality_declared as declared
 from railora import data_quality_extents as extents
 from railora import data_quality_forms as forms
+from railora import data_quality_implications as implications
 from railora import data_quality_gauges as gauges
 from railora import data_quality_limits as limits
 from railora import data_quality_links as links
@@ -474,4 +475,5 @@ SHAPE_FAMILIES = (
     *amounts.AMOUNT_FAMILIES,
     *residuals.RESIDUAL_FAMILIES,
     *conditions.CONDITION_FAMILIES,
+    *implications.IMPLICATION_FAMILIES,
 )
