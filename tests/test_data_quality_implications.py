@@ -233,3 +233,191 @@ class ImplicationContractTests(RailoraTestCase):
             ),
             "at_least_one_link",
         )
+
+
+# Group and order shapes: the invoice line naming two
+# contracts, the plan stating no threshold, the window
+# closing before it opens, the gust calmer than its wind.
+ERROR_GROUPS = (
+    (
+        "exactly_one_link",
+        (
+            (
+                "CREATE TABLE scratch_lines_billed (consignment_id INTEGER, flow_id INTEGER, "
+                "lease_id INTEGER)",
+                "INSERT INTO scratch_lines_billed VALUES (NULL, NULL, NULL), (1, 2, NULL), "
+                "(1, NULL, NULL), (NULL, NULL, 3)",
+                {"consignment_id+flow_id+lease_id": 2},
+            ),
+        ),
+    ),
+    (
+        "at_least_one_link",
+        (
+            (
+                "CREATE TABLE scratch_actions_answered (hazard_id INTEGER, incident_id "
+                "INTEGER, review_id INTEGER)",
+                "INSERT INTO scratch_actions_answered VALUES (NULL, NULL, NULL), "
+                "(1, NULL, NULL), (NULL, NULL, 2)",
+                {"hazard_id+incident_id+review_id": 1},
+            ),
+            (
+                "CREATE TABLE scratch_plans_threshold (adhesion_risk_at_least INTEGER, "
+                "temp_at_least_tenths INTEGER, temp_at_most_tenths INTEGER, "
+                "gust_at_least_kmh INTEGER, precip_at_least_tenths_mm INTEGER, "
+                "speed_cap_kmh INTEGER, extra_minutes_per_leg INTEGER, "
+                "treatment_interval_days INTEGER)",
+                "INSERT INTO scratch_plans_threshold VALUES (NULL, NULL, NULL, NULL, NULL, "
+                "NULL, NULL, NULL), (80, NULL, NULL, NULL, NULL, 60, NULL, NULL)",
+                {
+                    "adhesion_risk_at_least+temp_at_least_tenths+temp_at_most_tenths+"
+                    "gust_at_least_kmh+precip_at_least_tenths_mm": 1,
+                    "speed_cap_kmh+extra_minutes_per_leg+treatment_interval_days": 1,
+                },
+            ),
+        ),
+    ),
+)
+
+ORDER_GROUPS = (
+    (
+        "inverted_window_minute",
+        (
+            (
+                "CREATE TABLE scratch_facilities_hours (opens_min INTEGER, closes_min INTEGER, "
+                "staffed_from_min INTEGER, staffed_to_min INTEGER)",
+                "INSERT INTO scratch_facilities_hours VALUES (1080, 480, 360, 360), "
+                "(480, 1080, 360, 1320), (NULL, 1080, NULL, NULL)",
+                {"opens_min..closes_min": 1, "staffed_from_min..staffed_to_min": 1},
+            ),
+            (
+                "CREATE TABLE scratch_dispatches_window (earliest_min INTEGER, latest_min "
+                "INTEGER, checked_min INTEGER, corrected_min INTEGER, reported_min INTEGER, "
+                "found_min INTEGER, failed_min INTEGER, repaired_min INTEGER, ready_min "
+                "INTEGER, dispatched_min INTEGER)",
+                "INSERT INTO scratch_dispatches_window VALUES (700, 600, 500, 500, 400, 300, "
+                "200, 100, 900, 800), (600, 700, 500, 510, 300, 400, 100, 200, 800, 900)",
+                {
+                    "checked_min..corrected_min": 0,
+                    "earliest_min..latest_min": 1,
+                    "failed_min..repaired_min": 1,
+                    "ready_min..dispatched_min": 1,
+                    "reported_min..found_min": 1,
+                },
+            ),
+        ),
+    ),
+    (
+        "inverted_event_date",
+        (
+            (
+                "CREATE TABLE scratch_defects_closed (reported_on TEXT, closed_on TEXT, "
+                "planned_on TEXT, completed_on TEXT, proposed_on TEXT, decided_on TEXT)",
+                "INSERT INTO scratch_defects_closed VALUES ('2027-02-01', '2027-01-01', "
+                "'2027-03-01', '2027-03-01', '2027-04-02', '2027-04-01'), "
+                "('2027-01-01', '2027-02-01', '2027-03-01', '2027-03-02', '2027-04-01', "
+                "'2027-04-02')",
+                {"proposed_on..decided_on": 1, "reported_on..closed_on": 1},
+            ),
+            (
+                "CREATE TABLE scratch_components_event (installed_on TEXT, "
+                "last_inspected_on TEXT, last_renewed_on TEXT, removed_on TEXT, occurred_on "
+                "TEXT, restored_on TEXT, started_on TEXT, detained_on TEXT, arrived_on TEXT, "
+                "released_on TEXT)",
+                "INSERT INTO scratch_components_event VALUES ('2027-01-10', '2027-01-01', "
+                "'2027-01-02', '2027-01-03', '2027-02-05', '2027-02-01', '2027-02-06', "
+                "'2027-03-05', '2027-03-06', '2027-03-01')",
+                {
+                    "arrived_on..released_on": 1,
+                    "detained_on..released_on": 1,
+                    "installed_on..last_inspected_on": 1,
+                    "installed_on..last_renewed_on": 1,
+                    "installed_on..removed_on": 1,
+                    "occurred_on..restored_on": 1,
+                    "started_on..restored_on": 1,
+                },
+            ),
+        ),
+    ),
+    (
+        "measure_order_inverted",
+        (
+            (
+                "CREATE TABLE scratch_readings_order (wind_kmh INTEGER, gust_kmh INTEGER, "
+                "advance_min_days INTEGER, advance_max_days INTEGER, "
+                "target_right_time_tenths INTEGER, target_ppm_tenths INTEGER)",
+                "INSERT INTO scratch_readings_order VALUES (80, 60, 30, 7, 950, 900), "
+                "(60, 80, 7, 30, 900, 950), (NULL, 80, NULL, NULL, NULL, NULL)",
+                {
+                    "advance_min_days..advance_max_days": 1,
+                    "target_right_time_tenths..target_ppm_tenths": 1,
+                    "wind_kmh..gust_kmh": 1,
+                },
+            ),
+        ),
+    ),
+)
+
+ORDER_CLEAN = (
+    (
+        # A clock window may run past midnight in general;
+        # only the declared pairs are judged.
+        "CREATE TABLE scratch_windows_undeclared (start_min INTEGER, end_min INTEGER)",
+        "INSERT INTO scratch_windows_undeclared VALUES (1380, 120)",
+        "inverted_window_minute",
+    ),
+    (
+        "CREATE TABLE scratch_events_same_day (reported_on TEXT, closed_on TEXT)",
+        "INSERT INTO scratch_events_same_day VALUES ('2027-01-05', '2027-01-05'), "
+        "('2027-01-05', NULL)",
+        "inverted_event_date",
+    ),
+    (
+        "CREATE TABLE scratch_lines_stated (consignment_id INTEGER, flow_id INTEGER, "
+        "lease_id INTEGER)",
+        "INSERT INTO scratch_lines_stated VALUES (1, NULL, NULL), (NULL, 2, NULL)",
+        "exactly_one_link",
+    ),
+)
+
+
+class ImplicationGroupScenarioTests(ScratchCase):
+    def test_error_group_scenarios_answer_partial(self) -> None:
+        self.expect_scenarios(
+            tuple(
+                (ddl, rows, family, counts, "error", True)
+                for family, scenarios in ERROR_GROUPS
+                for ddl, rows, counts in scenarios
+            )
+        )
+
+    def test_order_scenarios_warn(self) -> None:
+        # A zero count states a pair judged and clean --
+        # the same-minute correction -- beside its breaches.
+        for family, scenarios in ORDER_GROUPS:
+            for ddl, rows, counts in scenarios:
+                with self.subTest(family=family, ddl=ddl):
+                    self.tearDown()
+                    self.setUp()
+                    stated = {column: count for column, count in counts.items() if count}
+                    self.expect(ddl, rows, family, stated, "warning", partial=False)
+
+    def test_stated_groups_and_orders_are_honest(self) -> None:
+        for ddl, rows, family in ORDER_CLEAN:
+            with self.subTest(family=family, ddl=ddl):
+                self.tearDown()
+                self.setUp()
+                self.clean(ddl, rows, family)
+
+    def test_group_and_order_tables_are_disjoint(self) -> None:
+        groups = (*implications.EXACTLY_ONE_GROUPS, *implications.AT_LEAST_ONE_GROUPS)
+        self.assertEqual(len(groups), len(set(groups)))
+        pairs = (
+            *implications.STRICT_WINDOWS,
+            *implications.ORDERED_WINDOWS,
+            *implications.EVENT_DATE_PAIRS,
+            *implications.MEASURE_ORDER_PAIRS,
+        )
+        self.assertEqual(len(pairs), len(set(pairs)))
+        for start, end in pairs:
+            self.assertNotEqual(start, end)
