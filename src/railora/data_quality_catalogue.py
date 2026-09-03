@@ -198,7 +198,7 @@ FAMILY_DESCRIPTIONS = {
     "kind_requirement_missing": "kind words apart from the measure or feeder they require",
     "trigger_link_missing": "trigger or leg words apart from the link they name",
     "explanation_missing": "failed results or damage with no findings or description stated",
-    "exactly_one_link": "invoice lines naming none, or more than one, of what they bill",
+    "exactly_one_link": "invoice lines naming not exactly one of what they bill",
     "at_least_one_link": "actions or plans naming none of the links they answer or state",
     "inverted_window_minute": "minute windows closing before they open, corrections before checks",
     "inverted_event_date": "closures, removals or releases dated before the day they follow",
