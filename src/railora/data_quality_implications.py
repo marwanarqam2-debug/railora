@@ -37,18 +37,7 @@ Implication = tuple[tuple[str, ...], str, bool]
 def _implication_runner(
     stated: dict[tuple[str, str], Implication],
 ) -> Callable[[Store, core.Schema], list[values.Report]]:
-    """One implication family over its declared pairs, stated once.
-
-    The word families below differ only in the pairs they
-    declare; stating the runner once keeps each family its
-    table and the comment that justifies it, beside the
-    equivalence runner in the conditional leaf.
-    """
-
-    def runner(store: Store, schema: core.Schema) -> list[values.Report]:
-        return core._paired_family(store, schema, tuple(stated), core._word_requires(stated))
-
-    return runner
+    return core._paired_runner(stated, core._word_requires(stated))
 
 
 # Status reasons, by the spelling each register uses: a
@@ -58,7 +47,7 @@ def _implication_runner(
 # so a breach is a decision every board acts on -- the
 # case escalated, the dispatch held -- with the grounds
 # nowhere recorded.
-STATUS_REASONS = {
+STATUS_REASONS: dict[tuple[str, str], Implication] = {
     ("status", "escalation_reason"): (("escalated",), "nonblank", False),
     ("status", "hold_reason"): (("held",), "nonblank", False),
     ("status", "reunited_with"): (("reunited",), "nonblank", False),
@@ -74,7 +63,7 @@ STATUS_REASONS = {
 # the converse stays unjudged, because a surrender date
 # beside a reinstated permit is the owning register's
 # history, not this family's breach.
-STATUS_EVIDENCE = {
+STATUS_EVIDENCE: dict[tuple[str, str], Implication] = {
     ("status", "surrendered_on"): (("surrendered",), "present", False),
     ("status", "dispatched_min"): (("dispatched",), "present", False),
     ("status", "confirmed_by"): (("confirmed", "drawn"), "present", False),
@@ -93,7 +82,7 @@ STATUS_EVIDENCE = {
 # closure's limit stays out, because a structure closure
 # states its limit honestly where a weather closure
 # forbids one.
-KIND_REQUIREMENTS = {
+KIND_REQUIREMENTS: dict[tuple[str, str], Implication] = {
     ("kind", "height_m"): (("retaining_wall",), "present", False),
     ("kind", "span_m"): (("bridge", "viaduct"), "present", False),
     ("kind", "clearance_mm"): (("tunnel", "bridge", "viaduct"), "present", False),
@@ -109,7 +98,7 @@ KIND_REQUIREMENTS = {
 # Each migration CHECKs the trigger word against its
 # link, so a breach is support owed to an event nobody
 # can open, or a leg stabling nowhere.
-TRIGGER_LINKS = {
+TRIGGER_LINKS: dict[tuple[str, str], Implication] = {
     ("trigger_kind", "incident_id"): (("incident",), "present", False),
     ("trigger_kind", "spad_id"): (("spad",), "present", False),
     ("leg_kind", "depot_code"): (("stabling", "maintenance"), "present", False),
@@ -125,7 +114,7 @@ TRIGGER_LINKS = {
 # severity stays out: its register declares no such
 # CHECK, and a major severity with blank findings is
 # that register's own judgement.
-EXPLANATIONS = {
+EXPLANATIONS: dict[tuple[str, str], Implication] = {
     ("result", "findings"): (("pass",), "nonblank", True),
     ("damage", "description"): (("none",), "nonblank", True),
 }

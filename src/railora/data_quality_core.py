@@ -9,7 +9,7 @@ run, once, so a new family cannot quietly count differently.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 from railora import values
 from railora.store import Store
@@ -520,3 +520,35 @@ def _ordered_pair(strict: bool) -> Callable[[str, str], str]:
         return f'"{start}" IS NOT NULL AND "{end}" IS NOT NULL AND "{end}" {operator} "{start}"'
 
     return condition
+
+
+def _paired_runner(
+    stated: Mapping[tuple[str, str], object],
+    condition: Callable[[str, str], str],
+) -> Callable[[Store, Schema], list[values.Report]]:
+    """One paired family over its declared pairs, stated once.
+
+    The equivalence and implication families differ only
+    in the pairs they declare and the condition judging
+    them; stating the runner here keeps each leaf its
+    tables and the comments justifying them, rather than
+    a restated factory per leaf.
+    """
+
+    def runner(store: Store, schema: Schema) -> list[values.Report]:
+        return _paired_family(store, schema, tuple(stated), condition)
+
+    return runner
+
+
+def _equal_pair(start: str, end: str) -> str:
+    """Pair ends stated as the same end twice, stated once.
+
+    A journey's origin and destination, a requester and
+    authoriser: equal non-blank ends state the movement
+    or check to itself. An unset end stays unjudged.
+    """
+    return (
+        f'"{start}" IS NOT NULL AND "{end}" IS NOT NULL '
+        f'AND trim("{start}") <> \'\' AND "{start}" = "{end}"'
+    )

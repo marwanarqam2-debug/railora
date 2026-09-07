@@ -130,18 +130,7 @@ CONDITIONAL_LINKS = {
 def _equivalence_runner(
     stated: dict[tuple[str, str], tuple[str, bool]],
 ) -> Callable[[Store, core.Schema], list[values.Report]]:
-    """One conditional family over its declared pairs, stated once.
-
-    The seven equivalence families differ only in the pairs
-    they declare above; stating the runner once keeps each
-    family its table and the comment that justifies it,
-    rather than a restated walk per family.
-    """
-
-    def runner(store: Store, schema: core.Schema) -> list[values.Report]:
-        return core._paired_family(store, schema, tuple(stated), core._value_equivalence(stated))
-
-    return runner
+    return core._paired_runner(stated, core._value_equivalence(stated))
 
 
 status_date_checks = _equivalence_runner(STATUS_DATES)
@@ -234,14 +223,10 @@ def approval_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     beside the blank actor: the row's stated authority
     cannot be answered for, so the answer is partial.
     """
-    return core._paired_family(
-        store,
-        schema,
-        (("status", "approved_by"),),
-        lambda status, approver: (
-            f"\"{status}\" = 'approved' AND trim(coalesce(\"{approver}\", '')) = ''"
-        ),
-    )
+    stated: dict[tuple[str, str], tuple[tuple[str, ...], str, bool]] = {
+        ("status", "approved_by"): (("approved",), "nonblank", False)
+    }
+    return core._paired_runner(stated, core._word_requires(stated))(store, schema)
 
 
 # (family name, severity, runner) for the conditional

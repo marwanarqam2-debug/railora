@@ -301,15 +301,7 @@ def identical_pair_checks(store: Store, schema: core.Schema) -> list[values.Repo
     can read the pair as the movement or the check it
     claims to be. An unset end stays unjudged.
     """
-    return core._paired_family(
-        store,
-        schema,
-        IDENTICAL_PAIRS,
-        lambda start, end: (
-            f'"{start}" IS NOT NULL AND "{end}" IS NOT NULL '
-            f'AND trim("{start}") <> \'\' AND "{start}" = "{end}"'
-        ),
-    )
+    return core._paired_family(store, schema, IDENTICAL_PAIRS, core._equal_pair)
 
 
 # Deadline pairs, by the spellings the registers use:

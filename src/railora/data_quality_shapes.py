@@ -369,12 +369,7 @@ def inverted_span_checks(store: Store, schema: dict[str, list[str]]) -> list[val
     stated honestly. An unset end is likewise a stated fact in
     registers whose span is still open.
     """
-    return core._paired_family(
-        store,
-        schema,
-        SPAN_PAIRS,
-        lambda start, end: f'"{start}" IS NOT NULL AND "{end}" IS NOT NULL AND "{end}" < "{start}"',
-    )
+    return core._paired_family(store, schema, SPAN_PAIRS, core._ordered_pair(False))
 
 
 def non_positive_id_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
