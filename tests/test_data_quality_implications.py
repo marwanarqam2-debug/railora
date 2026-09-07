@@ -126,7 +126,7 @@ WARNING_GROUPS = (
 
 # Honest shapes: history, a stated limit, an unowed
 # explanation -- none of these is a breach.
-CLEAN_SCENARIOS = (
+HONEST_SCENARIOS = (
     (
         # A surrender date beside a reinstated permit is
         # history; the implication judges one direction.
@@ -184,7 +184,7 @@ class ImplicationScenarioTests(ScratchCase):
         self.expect_groups(WARNING_GROUPS, "warning", partial=False)
 
     def test_stated_implications_are_honest(self) -> None:
-        self.expect_clean(CLEAN_SCENARIOS)
+        self.expect_clean(HONEST_SCENARIOS)
 
     def test_neighbour_shapes_stay_with_neighbours(self) -> None:
         self.expect_neighbours(NEIGHBOUR_SCENARIOS)
