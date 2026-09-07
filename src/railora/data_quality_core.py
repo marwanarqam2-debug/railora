@@ -20,6 +20,10 @@ SEVERITIES = ("error", "warning")
 # name to its column names, read from the database itself.
 Schema = dict[str, list[str]]
 
+# One coherence family runner: store and live schema in,
+# findings out, stated once for every leaf family tuple.
+Runner = Callable[[Store, Schema], list[values.Report]]
+
 
 def _issues(finding: values.Report) -> int:
     """A finding's issue count, typed at the one place it is read."""
@@ -504,7 +508,7 @@ def _none_present(group: tuple[str, ...]) -> str:
     return f"({_present_count(group)}) = 0"
 
 
-def _ordered_pair(strict: bool) -> Callable[[str, str], str]:
+def _ordered_pair(*, strict: bool) -> Callable[[str, str], str]:
     """An ordered pair stated backwards, stated once.
 
     A facility window closes after it opens, a gust is at
@@ -525,7 +529,7 @@ def _ordered_pair(strict: bool) -> Callable[[str, str], str]:
 def _paired_runner(
     stated: Mapping[tuple[str, str], object],
     condition: Callable[[str, str], str],
-) -> Callable[[Store, Schema], list[values.Report]]:
+) -> Runner:
     """One paired family over its declared pairs, stated once.
 
     The equivalence and implication families differ only

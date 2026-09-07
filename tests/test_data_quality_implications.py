@@ -124,7 +124,8 @@ WARNING_GROUPS = (
     ),
 )
 
-# (ddl, rows, family) the family must leave entirely alone.
+# Honest shapes: history, a stated limit, an unowed
+# explanation -- none of these is a breach.
 CLEAN_SCENARIOS = (
     (
         # A surrender date beside a reinstated permit is

@@ -22,8 +22,6 @@ rule.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-
 from railora import data_quality_core as core
 from railora import values
 from railora.store import Store
@@ -36,7 +34,7 @@ Implication = tuple[tuple[str, ...], str, bool]
 
 def _implication_runner(
     stated: dict[tuple[str, str], Implication],
-) -> Callable[[Store, core.Schema], list[values.Report]]:
+) -> core.Runner:
     return core._paired_runner(stated, core._word_requires(stated))
 
 
@@ -218,8 +216,8 @@ def inverted_window_checks(store: Store, schema: core.Schema) -> list[values.Rep
     stated window cannot be read forwards.
     """
     return core._paired_family(
-        store, schema, STRICT_WINDOWS, core._ordered_pair(True)
-    ) + core._paired_family(store, schema, ORDERED_WINDOWS, core._ordered_pair(False))
+        store, schema, STRICT_WINDOWS, core._ordered_pair(strict=True)
+    ) + core._paired_family(store, schema, ORDERED_WINDOWS, core._ordered_pair(strict=False))
 
 
 # Event date pairs, by the spellings the registers use:
@@ -288,7 +286,7 @@ def measure_order_checks(store: Store, schema: core.Schema) -> list[values.Repor
     stated. Warning beside the part and whole: only the
     owning register can say which figure was mistyped.
     """
-    return core._paired_family(store, schema, MEASURE_ORDER_PAIRS, core._ordered_pair(False))
+    return core._paired_family(store, schema, MEASURE_ORDER_PAIRS, core._ordered_pair(strict=False))
 
 
 # (family name, severity, runner) for the implication

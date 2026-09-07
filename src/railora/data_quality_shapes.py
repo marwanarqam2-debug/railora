@@ -22,8 +22,8 @@ from railora import data_quality_counts as counts
 from railora import data_quality_declared as declared
 from railora import data_quality_extents as extents
 from railora import data_quality_forms as forms
-from railora import data_quality_implications as implications
 from railora import data_quality_gauges as gauges
+from railora import data_quality_implications as implications
 from railora import data_quality_limits as limits
 from railora import data_quality_links as links
 from railora import data_quality_magnitudes as magnitudes
@@ -369,7 +369,7 @@ def inverted_span_checks(store: Store, schema: dict[str, list[str]]) -> list[val
     stated honestly. An unset end is likewise a stated fact in
     registers whose span is still open.
     """
-    return core._paired_family(store, schema, SPAN_PAIRS, core._ordered_pair(False))
+    return core._paired_family(store, schema, SPAN_PAIRS, core._ordered_pair(strict=False))
 
 
 def non_positive_id_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:

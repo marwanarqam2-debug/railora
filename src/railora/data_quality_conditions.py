@@ -20,8 +20,6 @@ transit -- is never flagged by a neighbour's rule.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-
 from railora import data_quality_core as core
 from railora import values
 from railora.store import Store
@@ -129,7 +127,7 @@ CONDITIONAL_LINKS = {
 
 def _equivalence_runner(
     stated: dict[tuple[str, str], tuple[str, bool]],
-) -> Callable[[Store, core.Schema], list[values.Report]]:
+) -> core.Runner:
     return core._paired_runner(stated, core._value_equivalence(stated))
 
 
