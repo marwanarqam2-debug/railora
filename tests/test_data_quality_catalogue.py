@@ -16,8 +16,8 @@ from railora.data_quality_bounds import BOUNDS_FAMILIES
 from railora.data_quality_conditions import CONDITION_FAMILIES
 from railora.data_quality_counts import COUNT_FAMILIES
 from railora.data_quality_extents import EXTENTS_FAMILIES
-from railora.data_quality_implications import IMPLICATION_FAMILIES
 from railora.data_quality_gauges import GAUGE_FAMILIES
+from railora.data_quality_implications import IMPLICATION_FAMILIES
 from railora.data_quality_limits import LIMITS_FAMILIES
 from railora.data_quality_magnitudes import MAGNITUDE_FAMILIES
 from railora.data_quality_ranges import RANGES_FAMILIES
