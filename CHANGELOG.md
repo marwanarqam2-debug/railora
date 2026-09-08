@@ -6,6 +6,34 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.98.0] - 2023-12-27
+
+### Added
+- Ten implication coherence families in a new
+  `data_quality_implications` leaf: status reasons and
+  evidence owed by a stated status, kind requirements,
+  trigger links, explanations owed by a failed result or
+  stated damage, exactly-one and at-least-one link groups,
+  inverted minute windows, inverted event dates and
+  inverted measure orders -- each claimed only where every
+  register holding both columns declares the same CHECK
+  implication, with catalogue descriptions and
+  severity-table entries.
+- Diagnostics coherence summary fourth family and
+  worst-four shares, whole and per severity queue, beside
+  the third family and worst-three shares.
+- Implication scenario, contract, catalogue-depth, CLI
+  dispatch and metrics-gauge suites; fourth-family
+  diagnostics suites; reference documentation.
+
+### Changed
+- Ranked concentration stated once as a four-place podium
+  for the whole catalogue and each severity queue; paired
+  family runners, the family runner type and scratch
+  group scenarios each stated once in core and the shared
+  scratch case.
+
+
 ## [0.97.0] - 2023-12-27
 
 ### Added
