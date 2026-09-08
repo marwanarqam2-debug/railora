@@ -883,5 +883,87 @@ class ConditionsFamilyDispatchTests(DispatchCase):
         )
 
 
+class ImplicationsFamilyDispatchTests(DispatchCase):
+    """Implication families through the parser: partial follows severity."""
+
+    SCENARIOS = (
+        (
+            "CREATE TABLE cli_cases (status TEXT, escalation_reason TEXT)",
+            "INSERT INTO cli_cases VALUES ('escalated', NULL)",
+            "status_reason_missing",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_permits (status TEXT, surrendered_on TEXT)",
+            "INSERT INTO cli_permits VALUES ('surrendered', NULL)",
+            "status_evidence_missing",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_structures (kind TEXT, span_m INTEGER)",
+            "INSERT INTO cli_structures VALUES ('bridge', NULL)",
+            "kind_requirement_missing",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_support (trigger_kind TEXT, incident_id INTEGER)",
+            "INSERT INTO cli_support VALUES ('incident', NULL)",
+            "trigger_link_missing",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_tests (result TEXT, findings TEXT)",
+            "INSERT INTO cli_tests VALUES ('fail', '')",
+            "explanation_missing",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_lines (consignment_id INTEGER, flow_id INTEGER, lease_id INTEGER)",
+            "INSERT INTO cli_lines VALUES (1, 2, NULL)",
+            "exactly_one_link",
+            "consignment_id+flow_id+lease_id",
+        ),
+        (
+            "CREATE TABLE cli_actions (hazard_id INTEGER, incident_id INTEGER, review_id INTEGER)",
+            "INSERT INTO cli_actions VALUES (NULL, NULL, NULL)",
+            "at_least_one_link",
+            "hazard_id+incident_id+review_id",
+        ),
+        (
+            "CREATE TABLE cli_hours (opens_min INTEGER, closes_min INTEGER)",
+            "INSERT INTO cli_hours VALUES (1080, 480)",
+            "inverted_window_minute",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_events (reported_on TEXT, closed_on TEXT)",
+            "INSERT INTO cli_events VALUES ('2027-02-01', '2027-01-01')",
+            "inverted_event_date",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_readings (wind_kmh INTEGER, gust_kmh INTEGER)",
+            "INSERT INTO cli_readings VALUES (80, 60)",
+            "measure_order_inverted",
+            None,
+        ),
+    )
+
+    def test_diagnostics_cli_states_fourth_family_shares(self) -> None:
+        self.assert_diagnostics(
+            "CREATE TABLE cli_tail (ticket_reference TEXT, note TEXT, owner TEXT, cause TEXT)",
+            "INSERT INTO cli_tail VALUES (' TKT-1', ' ', ' ', ' '), "
+            "('TKT-2', ' ', 'x', 'fault'), ('TKT-3', ' ', 'y', 'fault')",
+            1,
+            {
+                "fourth_worst_family": "blank_vocabulary_spelling",
+                "fourth_worst_family_share_percent": 16.7,
+                "worst_four_families_share_percent": 100.0,
+                "fourth_worst_warning_family": None,
+                "worst_four_warning_families_share_percent": 100.0,
+            },
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

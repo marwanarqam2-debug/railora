@@ -129,6 +129,43 @@ class ScratchCase(RailoraTestCase):
                 self.setUp()
                 self.expect(ddl, rows, family, counts, severity, partial=partial)  # type: ignore[arg-type]
 
+    def expect_groups(
+        self,
+        groups: tuple[tuple[str, tuple[tuple[str, str, dict[str, int]], ...]], ...],
+        severity: str,
+        *,
+        partial: bool,
+    ) -> None:
+        """Family groups stated as tables, judged one by one.
+
+        Each group names its family once, beside its
+        scenarios, so a leaf suite states the severity
+        once per table rather than per scenario.
+        """
+        self.expect_scenarios(
+            tuple(
+                (ddl, rows, family, counts, severity, partial)
+                for family, scenarios in groups
+                for ddl, rows, counts in scenarios
+            )
+        )
+
+    def expect_clean(self, scenarios: tuple[tuple[str, str, str], ...]) -> None:
+        """Stated shapes the family must leave entirely alone."""
+        for ddl, rows, family in scenarios:
+            with self.subTest(family=family, ddl=ddl):
+                self.tearDown()
+                self.setUp()
+                self.clean(ddl, rows, family)
+
+    def expect_neighbours(self, scenarios: tuple[tuple[str, str, str, str], ...]) -> None:
+        """Shapes left to the neighbour family claiming them."""
+        for ddl, rows, family, neighbour in scenarios:
+            with self.subTest(family=family, neighbour=neighbour):
+                self.tearDown()
+                self.setUp()
+                self.left_to(ddl, rows, family, neighbour)
+
     def left_to(self, ddl: str, rows: str, family: str, neighbour: str) -> None:
         """The family leaves the shape to the neighbour claiming it."""
         report, found = self.judge(ddl, rows, family)

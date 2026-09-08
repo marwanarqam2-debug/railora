@@ -288,36 +288,16 @@ class ConditionFamilyWiringTests(RailoraTestCase):
 
 class ConditionScenarioTests(ScratchCase):
     def test_warning_condition_scenarios_warn(self) -> None:
-        self.expect_scenarios(
-            tuple(
-                (ddl, rows, family, counts, "warning", False)
-                for family, scenarios in WARNING_GROUPS
-                for ddl, rows, counts in scenarios
-            )
-        )
+        self.expect_groups(WARNING_GROUPS, "warning", partial=False)
 
     def test_error_condition_scenarios_answer_partial(self) -> None:
-        self.expect_scenarios(
-            tuple(
-                (ddl, rows, family, counts, "error", True)
-                for family, scenarios in ERROR_GROUPS
-                for ddl, rows, counts in scenarios
-            )
-        )
+        self.expect_groups(ERROR_GROUPS, "error", partial=True)
 
     def test_stated_conditions_are_honest(self) -> None:
-        for ddl, rows, family in CLEAN_SCENARIOS:
-            with self.subTest(family=family, ddl=ddl):
-                self.tearDown()
-                self.setUp()
-                self.clean(ddl, rows, family)
+        self.expect_clean(CLEAN_SCENARIOS)
 
     def test_neighbour_shapes_stay_with_neighbours(self) -> None:
-        for ddl, rows, family, neighbour in NEIGHBOUR_SCENARIOS:
-            with self.subTest(family=family, neighbour=neighbour):
-                self.tearDown()
-                self.setUp()
-                self.left_to(ddl, rows, family, neighbour)
+        self.expect_neighbours(NEIGHBOUR_SCENARIOS)
 
 
 class ConditionContractTests(RailoraTestCase):

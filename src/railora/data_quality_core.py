@@ -9,7 +9,7 @@ run, once, so a new family cannot quietly count differently.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 from railora import values
 from railora.store import Store
@@ -19,6 +19,10 @@ SEVERITIES = ("error", "warning")
 # The live-schema shape every family is declared over: table
 # name to its column names, read from the database itself.
 Schema = dict[str, list[str]]
+
+# One coherence family runner: store and live schema in,
+# findings out, stated once for every leaf family tuple.
+Runner = Callable[[Store, Schema], list[values.Report]]
 
 
 def _issues(finding: values.Report) -> int:
@@ -429,3 +433,72 @@ def _both_absent(start: str, end: str) -> str:
     stated fact, never judged here.
     """
     return f'"{start}" IS NULL AND "{end}" IS NULL'
+
+
+def _word_requires(
+    stated: dict[tuple[str, str], tuple[tuple[str, ...], str, bool]],
+) -> Callable[[str, str], str]:
+    """A stated word requiring its companion, stated once.
+
+    Where the conditional families judge an equivalence --
+    word exactly when companion -- an implication judges
+    one direction only: an escalated case owes its reason,
+    a neutral section owes no feeder, a result that is not
+    a pass owes its findings. Each family declares its
+    pairs, the words that trigger the requirement (or, with
+    the negate flag, the one word that excuses it) and
+    what the companion must be -- present, absent or
+    non-blank -- and this states the breach, so an
+    implication cannot quietly judge the converse a
+    neighbouring register states honestly.
+    """
+
+    def condition(word: str, companion: str) -> str:
+        values, requirement, negate = stated[(word, companion)]
+        listed = ", ".join(f"'{value}'" for value in values)
+        trigger = f'"{word}" NOT IN ({listed})' if negate else f'"{word}" IN ({listed})'
+        breach = {
+            "present": f'"{companion}" IS NULL',
+            "absent": f'"{companion}" IS NOT NULL',
+            "nonblank": f"trim(coalesce(\"{companion}\", '')) = ''",
+        }[requirement]
+        return f"({trigger}) AND ({breach})"
+
+    return condition
+
+
+def _ordered_pair(*, strict: bool) -> Callable[[str, str], str]:
+    """An ordered pair stated backwards, stated once.
+
+    A facility window closes after it opens, a gust is at
+    least its wind, an advance window's maximum is at
+    least its minimum: each family declares its pairs and
+    whether equality is a stated fact or a window with no
+    width, and this states the inversion. An unset end
+    stays unjudged, as absence is a stated scope.
+    """
+    operator = "<=" if strict else "<"
+
+    def condition(start: str, end: str) -> str:
+        return f'"{start}" IS NOT NULL AND "{end}" IS NOT NULL AND "{end}" {operator} "{start}"'
+
+    return condition
+
+
+def _paired_runner(
+    stated: Mapping[tuple[str, str], object],
+    condition: Callable[[str, str], str],
+) -> Runner:
+    """One paired family over its declared pairs, stated once.
+
+    The equivalence and implication families differ only
+    in the pairs they declare and the condition judging
+    them; stating the runner here keeps each leaf its
+    tables and the comments justifying them, rather than
+    a restated factory per leaf.
+    """
+
+    def runner(store: Store, schema: Schema) -> list[values.Report]:
+        return _paired_family(store, schema, tuple(stated), condition)
+
+    return runner

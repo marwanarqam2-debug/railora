@@ -117,6 +117,18 @@ class DataQualityMetricsTests(ServiceTestCase):
             {"capacity_out_of_range": 1, "padded_scenario": 1, "blank_scenario": 0},
         ),
         (
+            "implications",
+            "CREATE TABLE scratch_implication_gauges (status TEXT, escalation_reason TEXT, "
+            "consignment_id INTEGER, flow_id INTEGER, lease_id INTEGER)",
+            "INSERT INTO scratch_implication_gauges VALUES ('escalated', NULL, 1, 2, NULL), "
+            "('open', NULL, 1, NULL, NULL)",
+            {
+                "status_reason_missing": 1,
+                "exactly_one_link": 1,
+                "at_least_one_link": 0,
+            },
+        ),
+        (
             "conditions",
             "CREATE TABLE scratch_condition_gauges (status TEXT, closed_on TEXT, approved_by TEXT)",
             "INSERT INTO scratch_condition_gauges VALUES ('closed', NULL, NULL), "

@@ -552,6 +552,16 @@ answer partial; warnings never do.
 | `companion_pair_mismatch` | warning | companion fields stated one without the other |
 | `either_or_missing` | error | stop with neither time, life with neither bound |
 | `approval_without_approver` | error | approved status with no approver named |
+| `status_reason_missing` | warning | escalated/held/reunited status with no reason |
+| `status_evidence_missing` | warning | surrendered/dispatched/invoiced status with no evidence |
+| `kind_requirement_missing` | warning | kind word apart from measure or feeder required |
+| `trigger_link_missing` | warning | trigger or leg word apart from link named |
+| `explanation_missing` | warning | failed result or damage with no explanation |
+| `exactly_one_link` | error | invoice line naming not exactly one billing |
+| `at_least_one_link` | error | action or plan naming none of its links |
+| `inverted_window_minute` | warning | minute window closing before it opens |
+| `inverted_event_date` | warning | closure/removal/release before the day followed |
+| `measure_order_inverted` | warning | gust, advance window or target running backwards |
 | `foreign_key` | error | SQLite foreign-key violations |
 
 Every family is stated in `by_check` even at zero, and every
@@ -591,7 +601,22 @@ severity queue (`third_worst_family`,
 `third_worst_warning_family_share_percent`,
 `worst_three_error_families_share_percent` and kin), so a
 probe can tell a podium of three damaged shapes from a
-tail without dividing the counts itself. The summary counts (`errors`, `warnings`, `issues`)
+tail without dividing the counts itself, and the fourth
+family with the worst-four share whole and per severity
+queue (`fourth_worst_family`,
+`fourth_worst_family_share_percent`,
+`worst_four_families_share_percent`,
+`fourth_worst_warning_family_share_percent`,
+`worst_four_error_families_share_percent` and kin), so
+the tail past the podium is stated rather than inferred.
+Implication families judge one direction only -- an
+escalated case owes its reason, a bridge its span, a
+failed result its findings, an invoice line exactly one
+of what it bills -- where the conditional families judge
+the equivalence, and a pair is claimed only where every
+register holding both columns declares the same
+implication, so a structure closure stating its limit
+and an asset inspection owing no findings stay honest. The summary counts (`errors`, `warnings`, `issues`)
 always describe the whole database, whatever `--check`,
 `--table` or `--min-severity` narrowed the findings list to,
 and `partial` follows the error total alone.

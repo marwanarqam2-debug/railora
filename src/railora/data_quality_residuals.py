@@ -267,6 +267,19 @@ def part_exceeds_whole_checks(store: Store, schema: core.Schema) -> list[values.
     )
 
 
+def _equal_pair(start: str, end: str) -> str:
+    """Pair ends stated as the same end twice, stated once.
+
+    A journey's origin and destination, a requester and
+    authoriser: equal non-blank ends state the movement
+    or check to itself. An unset end stays unjudged.
+    """
+    return (
+        f'"{start}" IS NOT NULL AND "{end}" IS NOT NULL '
+        f'AND trim("{start}") <> \'\' AND "{start}" = "{end}"'
+    )
+
+
 # Pair ends that must differ, by the spellings the
 # registers use: a journey's origin and destination, a
 # section's ends, a flow's terminals, a requester and
@@ -301,15 +314,7 @@ def identical_pair_checks(store: Store, schema: core.Schema) -> list[values.Repo
     can read the pair as the movement or the check it
     claims to be. An unset end stays unjudged.
     """
-    return core._paired_family(
-        store,
-        schema,
-        IDENTICAL_PAIRS,
-        lambda start, end: (
-            f'"{start}" IS NOT NULL AND "{end}" IS NOT NULL '
-            f'AND trim("{start}") <> \'\' AND "{start}" = "{end}"'
-        ),
-    )
+    return core._paired_family(store, schema, IDENTICAL_PAIRS, _equal_pair)
 
 
 # Deadline pairs, by the spellings the registers use:
