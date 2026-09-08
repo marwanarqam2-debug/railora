@@ -22,6 +22,8 @@ rule.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from railora import data_quality_core as core
 from railora import values
 from railora.store import Store
@@ -125,6 +127,47 @@ trigger_link_checks = _implication_runner(TRIGGER_LINKS)
 explanation_checks = _implication_runner(EXPLANATIONS)
 
 
+def _group_family(
+    store: Store,
+    schema: core.Schema,
+    groups: tuple[tuple[str, ...], ...],
+    condition: Callable[[tuple[str, ...]], str],
+) -> list[values.Report]:
+    """One check family over declared column groups, stated once.
+
+    An invoice line naming exactly one of consignment,
+    flow or lease, an action naming at least one of its
+    hazard, incident or review: the group is the unit,
+    not the pair, so the walk matches tables holding
+    every column of a group and findings spell the group
+    joined, beside the pair spelling.
+    """
+    return core._count_family(
+        store,
+        [
+            (table, "+".join(group), condition(group))
+            for group in groups
+            for table, columns in schema.items()
+            if all(column in columns for column in group)
+        ],
+    )
+
+
+def _present_count(group: tuple[str, ...]) -> str:
+    """How many of a group are stated, as a SQL sum."""
+    return " + ".join(f'("{column}" IS NOT NULL)' for column in group)
+
+
+def _not_exactly_one(group: tuple[str, ...]) -> str:
+    """A group stated as none, or as more than one."""
+    return f"({_present_count(group)}) <> 1"
+
+
+def _none_present(group: tuple[str, ...]) -> str:
+    """A group stated as none of its members."""
+    return f"({_present_count(group)}) = 0"
+
+
 # Exactly-one groups, by the spellings the register uses:
 # a freight invoice line bills a consignment, a flow or
 # a lease, exactly one of the three. The migration
@@ -144,7 +187,7 @@ def exactly_one_checks(store: Store, schema: core.Schema) -> list[values.Report]
     Error beside the duplicate key: no board can read
     the line as the single billing it claims to be.
     """
-    return core._group_family(store, schema, EXACTLY_ONE_GROUPS, core._not_exactly_one)
+    return _group_family(store, schema, EXACTLY_ONE_GROUPS, _not_exactly_one)
 
 
 # At-least-one groups, by the spellings the registers
@@ -178,7 +221,7 @@ def at_least_one_checks(store: Store, schema: core.Schema) -> list[values.Report
     row stated. Error beside the either-or pair: the
     row cannot be read as the answer it claims to be.
     """
-    return core._group_family(store, schema, AT_LEAST_ONE_GROUPS, core._none_present)
+    return _group_family(store, schema, AT_LEAST_ONE_GROUPS, _none_present)
 
 
 # Minute windows, by the spellings the registers use: a

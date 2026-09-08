@@ -467,47 +467,6 @@ def _word_requires(
     return condition
 
 
-def _group_family(
-    store: Store,
-    schema: Schema,
-    groups: tuple[tuple[str, ...], ...],
-    condition: Callable[[tuple[str, ...]], str],
-) -> list[values.Report]:
-    """One check family over declared column groups, stated once.
-
-    An invoice line naming exactly one of consignment,
-    flow or lease, an action naming at least one of its
-    hazard, incident or review: the group is the unit,
-    not the pair, so the walk matches tables holding
-    every column of a group and findings spell the group
-    joined, beside the pair spelling.
-    """
-    return _count_family(
-        store,
-        [
-            (table, "+".join(group), condition(group))
-            for group in groups
-            for table, columns in schema.items()
-            if all(column in columns for column in group)
-        ],
-    )
-
-
-def _present_count(group: tuple[str, ...]) -> str:
-    """How many of a group are stated, as a SQL sum."""
-    return " + ".join(f'("{column}" IS NOT NULL)' for column in group)
-
-
-def _not_exactly_one(group: tuple[str, ...]) -> str:
-    """A group stated as none, or as more than one."""
-    return f"({_present_count(group)}) <> 1"
-
-
-def _none_present(group: tuple[str, ...]) -> str:
-    """A group stated as none of its members."""
-    return f"({_present_count(group)}) = 0"
-
-
 def _ordered_pair(*, strict: bool) -> Callable[[str, str], str]:
     """An ordered pair stated backwards, stated once.
 
@@ -543,16 +502,3 @@ def _paired_runner(
         return _paired_family(store, schema, tuple(stated), condition)
 
     return runner
-
-
-def _equal_pair(start: str, end: str) -> str:
-    """Pair ends stated as the same end twice, stated once.
-
-    A journey's origin and destination, a requester and
-    authoriser: equal non-blank ends state the movement
-    or check to itself. An unset end stays unjudged.
-    """
-    return (
-        f'"{start}" IS NOT NULL AND "{end}" IS NOT NULL '
-        f'AND trim("{start}") <> \'\' AND "{start}" = "{end}"'
-    )
