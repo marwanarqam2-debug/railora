@@ -232,10 +232,10 @@ def _entry_issues(entry: values.Report) -> int:
 def _ranked(
     entries: list[values.Report],
 ) -> list[tuple[values.Report | None, int]]:
-    """The four worst entries with counts, stated once.
+    """The five worst entries with counts, stated once.
 
     The whole catalogue and each severity queue state the
-    same concentration -- worst through fourth, the
+    same concentration -- worst through fifth, the
     margin, the podium together -- so the ranking is
     judged here and each caller states only its field
     names. A tie states margin zero rather than hiding
@@ -243,11 +243,11 @@ def _ranked(
     name, and a queue with fewer dirty families states
     the empty places rather than shortening the podium.
     """
-    ranked = sorted(entries, key=_entry_issues, reverse=True)[:4]
+    ranked = sorted(entries, key=_entry_issues, reverse=True)[:5]
     podium: list[tuple[values.Report | None, int]] = [
         (entry, _entry_issues(entry)) for entry in ranked
     ]
-    return podium + [(None, 0)] * (4 - len(podium))
+    return podium + [(None, 0)] * (5 - len(podium))
 
 
 def _share_percent(part: int, whole: int) -> float:
@@ -264,12 +264,12 @@ def _state_ranked(
     """One queue's ranked concentration fields, stated once.
 
     The whole catalogue and each severity queue state the
-    same podium -- worst through fourth named with counts
-    and shares, the margin, the worst two, three and
-    four together -- differing only in the infix their
+    same podium -- worst through fifth named with counts
+    and shares, the margin, the worst two, three,
+    four and five together -- differing only in the infix their
     field names carry and the total shares divide by.
     """
-    places = ("worst", "second_worst", "third_worst", "fourth_worst")
+    places = ("worst", "second_worst", "third_worst", "fourth_worst", "fifth_worst")
     for place, (entry, issues) in zip(places, ranked, strict=True):
         field = f"{place}{infix}_family"
         summary[field] = entry["check"] if entry is not None else None
@@ -281,7 +281,7 @@ def _state_ranked(
     margin_infix = infix or "_family"
     summary[f"worst{margin_infix}_margin_issues"] = margin
     summary[f"worst{margin_infix}_margin_share_percent"] = _share_percent(margin, whole)
-    for count, word in ((2, "two"), (3, "three"), (4, "four")):
+    for count, word in ((2, "two"), (3, "three"), (4, "four"), (5, "five")):
         summary[f"worst_{word}{infix}_families_share_percent"] = _share_percent(
             sum(issues for _entry, issues in ranked[:count]), whole
         )
@@ -345,7 +345,13 @@ def coherence_summary(quality: values.Report) -> values.Report:
     per severity, say whether the concentration is a
     podium or a tail: three families carrying the whole
     total is three damaged shapes, however the worst
-    two alone might suggest a pair.
+    two alone might suggest a pair. The fourth and
+    fifth families and the worst-four and worst-five
+    shares, whole and per severity, say whether that
+    podium has a tail behind it: five families carrying
+    the whole total is a handful of damaged shapes,
+    while a worst-five share well short of it is the
+    restore itself speaking through the catalogue.
     """
     by_check = quality["by_check"]
     entries = by_check if isinstance(by_check, list) else []
