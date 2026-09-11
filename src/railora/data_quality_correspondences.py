@@ -207,7 +207,8 @@ def turnaround_station_checks(store: Store, schema: core.Schema) -> list[values.
     turnaround away from its start is a unit planned
     from two places at once. Warning beside the
     companion pair: the leg stays addressable, only
-    its stated turn cannot be read as drawn.
+    its stated turn cannot be read as drawn, so the
+    answer is partial beside the identical pair.
     """
     stated = TURNAROUND_STATIONS[("leg_kind", "from_station")]
     return core._count_family(
@@ -223,9 +224,10 @@ def turnaround_station_checks(store: Store, schema: core.Schema) -> list[values.
 # (family name, severity, runner) for the correspondence
 # families, in catalogue order, extended into
 # SHAPE_FAMILIES by railora.data_quality_shapes beside
-# the implication runners. The sighting link and the
-# movement sign are errors: a safety obstruction with
-# no crossing and a stock movement against its sign
+# the implication runners. The sighting link, the
+# turnaround station and the movement sign are errors:
+# a safety obstruction with no crossing, a unit planned
+# from two places and a stock movement against its sign
 # cannot be read as the row they claim to be, so the
 # answer is partial. The rest stay warnings, where the
 # row is addressable and only its two stated facts
@@ -237,7 +239,7 @@ CORRESPONDENCE_FAMILIES = (
     ("neutral_voltage_mismatch", "warning", neutral_voltage_checks),
     ("sighting_link_missing", "error", sighting_link_checks),
     ("vegetation_measure_mismatch", "warning", vegetation_measure_checks),
-    ("turnaround_station_mismatch", "warning", turnaround_station_checks),
+    ("turnaround_station_mismatch", "error", turnaround_station_checks),
     ("delay_statement_mismatch", "warning", delay_statement_checks),
     ("shortfall_explanation_missing", "warning", shortfall_explanation_checks),
     ("movement_sign_mismatch", "error", movement_sign_checks),
