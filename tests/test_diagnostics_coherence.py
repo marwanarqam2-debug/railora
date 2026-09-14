@@ -786,3 +786,89 @@ class FourthFamilyTests(SummaryCase):
                 "worst_four_warning_families_share_percent": 100.0,
             },
         )
+
+
+class FifthFamilyTests(SummaryCase):
+    """The fifth family and the worst-five share, whole and per queue."""
+
+    def test_clean_bundle_states_no_fifth_family(self) -> None:
+        self.assert_fields(
+            self.summary(),
+            {
+                "fifth_worst_family": None,
+                "fifth_worst_family_issues": 0,
+                "fifth_worst_family_share_percent": 0.0,
+                "worst_five_families_share_percent": 0.0,
+                "fifth_worst_error_family": None,
+                "fifth_worst_warning_family": None,
+                "worst_five_error_families_share_percent": 0.0,
+                "worst_five_warning_families_share_percent": 0.0,
+            },
+        )
+
+    def test_four_dirty_families_state_no_fifth(self) -> None:
+        podium = self.scratch_summary(
+            "CREATE TABLE scratch_fifth_podium (ticket_reference TEXT, note TEXT, "
+            "owner TEXT, cause TEXT)",
+            "INSERT INTO scratch_fifth_podium VALUES (' TKT-1', ' ', ' ', ' '), "
+            "('TKT-2', ' ', 'x', 'fault'), ('TKT-3', ' ', 'y', 'fault')",
+        )
+        self.assert_fields(
+            podium,
+            {
+                "fifth_worst_family": None,
+                "fifth_worst_family_issues": 0,
+                "worst_five_families_share_percent": 100.0,
+                "worst_four_families_share_percent": 100.0,
+            },
+        )
+
+    def test_fifth_family_carries_its_share_past_the_podium(self) -> None:
+        tail = self.scratch_summary(
+            "CREATE TABLE scratch_fifth_tail (ticket_reference TEXT, note TEXT, "
+            "owner TEXT, adjustment_bp INTEGER, cause TEXT)",
+            "INSERT INTO scratch_fifth_tail VALUES "
+            "(' TKT-1', ' ', ' ', 0, ' '), ('TKT-2', ' ', 'x', 100, 'fault'), "
+            "('TKT-3', ' ', 'y', 100, 'fault'), ('TKT-4', 'n', 'z', 100, 'fault')",
+        )
+        self.assert_fields(
+            tail,
+            {
+                "worst_family": "blank_annotation",
+                "fifth_worst_family_issues": 1,
+                "total_issues": 7,
+                "fifth_worst_family_share_percent": 14.3,
+                "worst_five_families_share_percent": 100.0,
+                "worst_four_families_share_percent": 85.7,
+            },
+        )
+        self.assertNotIn(
+            tail["fifth_worst_family"],
+            {
+                tail["worst_family"],
+                tail["second_worst_family"],
+                tail["third_worst_family"],
+                tail["fourth_worst_family"],
+            },
+        )
+
+    def test_fifth_family_per_severity_queue(self) -> None:
+        mixed = self.scratch_summary(
+            "CREATE TABLE scratch_fifth_queues (ticket_reference TEXT, note TEXT, "
+            "owner TEXT, cause TEXT, adjustment_bp INTEGER)",
+            "INSERT INTO scratch_fifth_queues VALUES "
+            "(' TKT-1', ' ', ' ', ' ', 0), ('TKT-2', ' ', 'x', 'fault', 100), "
+            "('TKT-3', ' ', 'y', 'fault', 100)",
+        )
+        self.assert_fields(
+            mixed,
+            {
+                "fifth_worst_error_family": None,
+                "fifth_worst_error_family_issues": 0,
+                "worst_five_error_families_share_percent": 100.0,
+                "fifth_worst_warning_family": None,
+                "fifth_worst_warning_family_issues": 0,
+                "fourth_worst_warning_family_issues": 1,
+                "worst_five_warning_families_share_percent": 100.0,
+            },
+        )
