@@ -129,6 +129,18 @@ class DataQualityMetricsTests(ServiceTestCase):
             },
         ),
         (
+            "correspondences",
+            "CREATE TABLE scratch_correspondence_gauges (kind TEXT, voltage_v INTEGER, "
+            "quantity_kg INTEGER)",
+            "INSERT INTO scratch_correspondence_gauges VALUES ('delivery', 0, -5), "
+            "('neutral', 0, 800)",
+            {
+                "neutral_voltage_mismatch": 1,
+                "movement_sign_mismatch": 1,
+                "vegetation_measure_mismatch": 0,
+            },
+        ),
+        (
             "conditions",
             "CREATE TABLE scratch_condition_gauges (status TEXT, closed_on TEXT, approved_by TEXT)",
             "INSERT INTO scratch_condition_gauges VALUES ('closed', NULL, NULL), "
