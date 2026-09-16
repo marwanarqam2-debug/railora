@@ -965,5 +965,88 @@ class ImplicationsFamilyDispatchTests(DispatchCase):
         )
 
 
+class CorrespondencesFamilyDispatchTests(DispatchCase):
+    """Correspondence families through the parser: partial follows severity."""
+
+    SCENARIOS = (
+        (
+            "CREATE TABLE cli_failures (status TEXT, repaired_min INTEGER)",
+            "INSERT INTO cli_failures VALUES ('repaired', NULL)",
+            "stated_word_mismatch",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_notices (published_by TEXT, published_min INTEGER)",
+            "INSERT INTO cli_notices VALUES ('sam', NULL)",
+            "companion_presence_mismatch",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_feeds (valid INTEGER, status TEXT, problem_count INTEGER)",
+            "INSERT INTO cli_feeds VALUES (1, 'draft', 0)",
+            "publication_state_mismatch",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_sections (kind TEXT, voltage_v INTEGER)",
+            "INSERT INTO cli_sections VALUES ('neutral', 25000)",
+            "neutral_voltage_mismatch",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_sightings (sighting_obstructed INTEGER, crossing_code TEXT)",
+            "INSERT INTO cli_sightings VALUES (1, NULL)",
+            "sighting_link_missing",
+            "sighting_obstructed..crossing_code",
+        ),
+        (
+            "CREATE TABLE cli_vegetation (kind TEXT, vegetation_height_cm INTEGER)",
+            "INSERT INTO cli_vegetation VALUES ('fence', 120)",
+            "vegetation_measure_mismatch",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_turns (leg_kind TEXT, from_station TEXT, to_station TEXT)",
+            "INSERT INTO cli_turns VALUES ('turnaround', 'ALP', 'BRK')",
+            "turnaround_station_mismatch",
+            "leg_kind..from_station..to_station",
+        ),
+        (
+            "CREATE TABLE cli_delays (delay_min INTEGER, reason TEXT)",
+            "INSERT INTO cli_delays VALUES (12, 'none')",
+            "delay_statement_mismatch",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_scores (score INTEGER, defects TEXT)",
+            "INSERT INTO cli_scores VALUES (55, '')",
+            "shortfall_explanation_missing",
+            None,
+        ),
+        (
+            "CREATE TABLE cli_movements (kind TEXT, quantity_kg INTEGER)",
+            "INSERT INTO cli_movements VALUES ('delivery', -500)",
+            "movement_sign_mismatch",
+            "kind..quantity_kg",
+        ),
+    )
+
+    def test_diagnostics_cli_states_fifth_family_shares(self) -> None:
+        self.assert_diagnostics(
+            "CREATE TABLE cli_tail_fifth (ticket_reference TEXT, note TEXT, owner TEXT, "
+            "cause TEXT, adjustment_bp INTEGER)",
+            "INSERT INTO cli_tail_fifth VALUES (' TKT-1', ' ', ' ', ' ', 0), "
+            "('TKT-2', ' ', 'x', 'fault', 100), ('TKT-3', ' ', 'y', 'fault', 100)",
+            1,
+            {
+                "fifth_worst_family_issues": 1,
+                "fifth_worst_family_share_percent": 14.3,
+                "worst_five_families_share_percent": 100.0,
+                "fifth_worst_warning_family": None,
+                "worst_five_warning_families_share_percent": 100.0,
+            },
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
