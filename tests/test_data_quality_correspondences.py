@@ -260,6 +260,25 @@ class CorrespondenceContractTests(RailoraTestCase):
             {"sighting_link_missing", "turnaround_station_mismatch", "movement_sign_mismatch"},
         )
 
+    def test_every_claimed_pair_occurs_in_the_live_schema(self) -> None:
+        # A pair no register holds both columns of would
+        # judge nothing while the catalogue claims it, so
+        # each declared pair must occur, turnaround's
+        # third column beside its pair.
+        schema = core._schema(self.store)
+        for table in correspondences.correspondence_tables():
+            for word, companion in table:
+                with self.subTest(pair=(word, companion)):
+                    self.assertTrue(
+                        any(word in columns and companion in columns for columns in schema.values())
+                    )
+        self.assertTrue(
+            any(
+                {"leg_kind", "from_station", "to_station"} <= set(columns)
+                for columns in schema.values()
+            )
+        )
+
     def test_leaf_report_is_clean_on_a_stated_register(self) -> None:
         findings = correspondences.report_tables(self.store, core._schema(self.store))
         self.assertEqual(findings, [])
