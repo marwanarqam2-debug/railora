@@ -15,10 +15,11 @@ from railora import data_quality_core as core
 from railora_fixtures import RailoraTestCase
 from test_data_quality_refs import ScratchCase, assert_families_wired
 
-# (family, ((ddl, rows, counts), ...)) per shape; severity
-# follows the table the group sits in.
-WARNING_GROUPS = (
+# (severity, family, ((ddl, rows, counts), ...)) per shape,
+# stated once for warnings and errors alike.
+GROUPS = (
     (
+        "warning",
         "stated_word_mismatch",
         (
             (
@@ -39,6 +40,7 @@ WARNING_GROUPS = (
         ),
     ),
     (
+        "warning",
         "companion_presence_mismatch",
         (
             (
@@ -59,6 +61,7 @@ WARNING_GROUPS = (
         ),
     ),
     (
+        "warning",
         "publication_state_mismatch",
         (
             (
@@ -71,6 +74,7 @@ WARNING_GROUPS = (
         ),
     ),
     (
+        "warning",
         "neutral_voltage_mismatch",
         (
             (
@@ -82,6 +86,7 @@ WARNING_GROUPS = (
         ),
     ),
     (
+        "warning",
         "vegetation_measure_mismatch",
         (
             (
@@ -94,6 +99,7 @@ WARNING_GROUPS = (
         ),
     ),
     (
+        "warning",
         "delay_statement_mismatch",
         (
             (
@@ -106,6 +112,7 @@ WARNING_GROUPS = (
         ),
     ),
     (
+        "warning",
         "shortfall_explanation_missing",
         (
             (
@@ -117,10 +124,8 @@ WARNING_GROUPS = (
             ),
         ),
     ),
-)
-
-ERROR_GROUPS = (
     (
+        "error",
         "turnaround_station_mismatch",
         (
             (
@@ -133,6 +138,7 @@ ERROR_GROUPS = (
         ),
     ),
     (
+        "error",
         "sighting_link_missing",
         (
             (
@@ -145,6 +151,7 @@ ERROR_GROUPS = (
         ),
     ),
     (
+        "error",
         "movement_sign_mismatch",
         (
             (
@@ -158,37 +165,38 @@ ERROR_GROUPS = (
     ),
 )
 
-# Honest shapes: a restored date kept beside a closed
-# power event, an ended lease beside its end date, a
-# done item beside its completion -- pairs another
-# register declares differently, never claimed here.
-HONEST_SCENARIOS = (
+# Shapes left alone, (ddl, rows, family, neighbour):
+# honest pairs another register declares differently --
+# a restored date kept beside a closed power event, an
+# ended lease beside its end date -- stated with no
+# neighbour, and shapes a neighbour family claims.
+LEFT_ALONE = (
     (
         "CREATE TABLE scratch_power_history (status TEXT, restored_on TEXT)",
         "INSERT INTO scratch_power_history VALUES ('closed', '2027-01-05'), "
         "('restored', '2027-01-06')",
         "stated_word_mismatch",
+        None,
     ),
     (
         "CREATE TABLE scratch_leases_ended (status TEXT, ended_on TEXT)",
         "INSERT INTO scratch_leases_ended VALUES ('active', '2027-02-01'), ('ended', '2027-01-01')",
         "stated_word_mismatch",
+        None,
     ),
     (
         "CREATE TABLE scratch_items_done (status TEXT, completed_on TEXT)",
         "INSERT INTO scratch_items_done VALUES ('done', '2027-01-05'), ('open', NULL)",
         "stated_word_mismatch",
+        None,
     ),
     (
         "CREATE TABLE scratch_sections_stated (kind TEXT, voltage_v INTEGER, feeder_code TEXT)",
         "INSERT INTO scratch_sections_stated VALUES ('neutral', 0, NULL), "
         "('overhead', 25000, 'F1')",
         "neutral_voltage_mismatch",
+        None,
     ),
-)
-
-# (ddl, rows, family, neighbour) shapes left to a neighbour.
-NEIGHBOUR_SCENARIOS = (
     (
         "CREATE TABLE scratch_failures_blank (status TEXT, repaired_min INTEGER)",
         "INSERT INTO scratch_failures_blank VALUES ('', NULL)",
@@ -210,17 +218,24 @@ class CorrespondenceFamilyWiringTests(RailoraTestCase):
 
 
 class CorrespondenceScenarioTests(ScratchCase):
-    def test_warning_correspondence_scenarios_warn(self) -> None:
-        self.expect_groups(WARNING_GROUPS, "warning", partial=False)
+    def test_correspondence_scenarios_follow_their_severity(self) -> None:
+        self.expect_scenarios(
+            tuple(
+                (ddl, rows, family, counts, severity, severity == "error")
+                for severity, family, scenarios in GROUPS
+                for ddl, rows, counts in scenarios
+            )
+        )
 
-    def test_error_correspondence_scenarios_are_partial(self) -> None:
-        self.expect_groups(ERROR_GROUPS, "error", partial=True)
-
-    def test_stated_correspondences_are_honest(self) -> None:
-        self.expect_clean(HONEST_SCENARIOS)
-
-    def test_neighbour_shapes_stay_with_neighbours(self) -> None:
-        self.expect_neighbours(NEIGHBOUR_SCENARIOS)
+    def test_honest_and_neighbour_shapes_are_left_alone(self) -> None:
+        for ddl, rows, family, neighbour in LEFT_ALONE:
+            with self.subTest(family=family, neighbour=neighbour):
+                self.tearDown()
+                self.setUp()
+                if neighbour is None:
+                    self.clean(ddl, rows, family)
+                else:
+                    self.left_to(ddl, rows, family, neighbour)
 
 
 class CorrespondenceContractTests(RailoraTestCase):
