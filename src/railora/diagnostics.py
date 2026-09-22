@@ -229,6 +229,13 @@ def _entry_issues(entry: values.Report) -> int:
     return issues if isinstance(issues, int) else 0
 
 
+# The podium places, stated once: the ranking takes as
+# many entries as there are places, and the summary
+# names each place beside its count word.
+PLACES = ("worst", "second_worst", "third_worst", "fourth_worst", "fifth_worst")
+COUNT_WORDS = ("two", "three", "four", "five")
+
+
 def _ranked(
     entries: list[values.Report],
 ) -> list[tuple[values.Report | None, int]]:
@@ -243,11 +250,11 @@ def _ranked(
     name, and a queue with fewer dirty families states
     the empty places rather than shortening the podium.
     """
-    ranked = sorted(entries, key=_entry_issues, reverse=True)[:5]
+    ranked = sorted(entries, key=_entry_issues, reverse=True)[: len(PLACES)]
     podium: list[tuple[values.Report | None, int]] = [
         (entry, _entry_issues(entry)) for entry in ranked
     ]
-    return podium + [(None, 0)] * (5 - len(podium))
+    return podium + [(None, 0)] * (len(PLACES) - len(podium))
 
 
 def _share_percent(part: int, whole: int) -> float:
@@ -269,8 +276,7 @@ def _state_ranked(
     four and five together -- differing only in the infix their
     field names carry and the total shares divide by.
     """
-    places = ("worst", "second_worst", "third_worst", "fourth_worst", "fifth_worst")
-    for place, (entry, issues) in zip(places, ranked, strict=True):
+    for place, (entry, issues) in zip(PLACES, ranked, strict=True):
         field = f"{place}{infix}_family"
         summary[field] = entry["check"] if entry is not None else None
         summary[f"{field}_issues"] = issues
@@ -281,7 +287,7 @@ def _state_ranked(
     margin_infix = infix or "_family"
     summary[f"worst{margin_infix}_margin_issues"] = margin
     summary[f"worst{margin_infix}_margin_share_percent"] = _share_percent(margin, whole)
-    for count, word in ((2, "two"), (3, "three"), (4, "four"), (5, "five")):
+    for count, word in enumerate(COUNT_WORDS, start=2):
         summary[f"worst_{word}{infix}_families_share_percent"] = _share_percent(
             sum(issues for _entry, issues in ranked[:count]), whole
         )
