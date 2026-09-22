@@ -211,7 +211,7 @@ FAMILY_DESCRIPTIONS = {
     "vegetation_measure_mismatch": "vegetation heights stated beside kinds that are not vegetation",
     "turnaround_station_mismatch": "turnaround legs whose from and to stations are not the same",
     "delay_statement_mismatch": "delays of 5 minutes or more with no reason stated beside them",
-    "shortfall_explanation_missing": "scores below 70, inaccurate checks, with no explanation stated",
+    "shortfall_explanation_missing": "scores below 70, inaccurate checks, no explanation stated",
     "movement_sign_mismatch": "delivery quantities not positive, issue quantities not negative",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }

@@ -10,8 +10,8 @@ are stated as tables, judged by the shared scratch case.
 
 from __future__ import annotations
 
-from railora import data_quality_correspondences as correspondences
 from railora import data_quality_core as core
+from railora import data_quality_correspondences as correspondences
 from railora_fixtures import RailoraTestCase
 from test_data_quality_refs import ScratchCase, assert_families_wired
 

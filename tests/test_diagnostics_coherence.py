@@ -766,7 +766,7 @@ class PodiumFamilyTests(SummaryCase):
     )
 
     def word(self, place: str) -> str:
-        return dict((name, count) for name, count, _earlier in self.PLACES)[place]
+        return {name: count for name, count, _earlier in self.PLACES}[place]
 
     def test_clean_bundle_states_no_podium_place(self) -> None:
         summary = self.summary()
