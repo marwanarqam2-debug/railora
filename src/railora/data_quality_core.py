@@ -502,3 +502,29 @@ def _paired_runner(
         return _paired_family(store, schema, tuple(stated), condition)
 
     return runner
+
+
+def _equivalence_runner(
+    stated: dict[tuple[str, str], tuple[str, bool]],
+) -> Runner:
+    """A word stated exactly when its companion is, as a runner."""
+    return _paired_runner(stated, _value_equivalence(stated))
+
+
+def _implication_runner(
+    stated: dict[tuple[str, str], tuple[tuple[str, ...], str, bool]],
+) -> Runner:
+    """A stated word requiring its companion, as a runner."""
+    return _paired_runner(stated, _word_requires(stated))
+
+
+def _correspondence_runner(stated: dict[tuple[str, str], str]) -> Runner:
+    """Two stated facts that must agree, as a runner.
+
+    The correspondence leaf declares each pair's
+    disagreement predicate in the register's own
+    columns; stating the runner here keeps that leaf
+    its tables, beside the equivalence and implication
+    runners above.
+    """
+    return _paired_runner(stated, lambda word, companion: stated[(word, companion)])

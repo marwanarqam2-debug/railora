@@ -34,12 +34,6 @@ from railora.store import Store
 Implication = tuple[tuple[str, ...], str, bool]
 
 
-def _implication_runner(
-    stated: dict[tuple[str, str], Implication],
-) -> core.Runner:
-    return core._paired_runner(stated, core._word_requires(stated))
-
-
 # Status reasons, by the spelling each register uses: a
 # vulnerable case escalated for a reason, a dispatch held
 # for a reason, a case reunited with somebody. Each
@@ -120,11 +114,11 @@ EXPLANATIONS: dict[tuple[str, str], Implication] = {
 }
 
 
-status_reason_checks = _implication_runner(STATUS_REASONS)
-status_evidence_checks = _implication_runner(STATUS_EVIDENCE)
-kind_requirement_checks = _implication_runner(KIND_REQUIREMENTS)
-trigger_link_checks = _implication_runner(TRIGGER_LINKS)
-explanation_checks = _implication_runner(EXPLANATIONS)
+status_reason_checks = core._implication_runner(STATUS_REASONS)
+status_evidence_checks = core._implication_runner(STATUS_EVIDENCE)
+kind_requirement_checks = core._implication_runner(KIND_REQUIREMENTS)
+trigger_link_checks = core._implication_runner(TRIGGER_LINKS)
+explanation_checks = core._implication_runner(EXPLANATIONS)
 
 
 def _group_family(

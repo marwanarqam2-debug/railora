@@ -35,10 +35,6 @@ from railora.store import Store
 Correspondence = dict[tuple[str, str], str]
 
 
-def _correspondence_runner(stated: Correspondence) -> core.Runner:
-    return core._paired_runner(stated, lambda word, companion: stated[(word, companion)])
-
-
 # Stated words, by the spelling each register uses: a
 # gateline failure repaired at a minute, a ticket result
 # valid exactly when its outcome is none, an equipment
@@ -186,15 +182,15 @@ MOVEMENT_SIGNS: Correspondence = {
 }
 
 
-stated_word_checks = _correspondence_runner(STATED_WORDS)
-companion_presence_checks = _correspondence_runner(COMPANION_PRESENCE)
-publication_state_checks = _correspondence_runner(PUBLICATION_STATE)
-neutral_voltage_checks = _correspondence_runner(NEUTRAL_VOLTAGE)
-sighting_link_checks = _correspondence_runner(SIGHTING_LINKS)
-vegetation_measure_checks = _correspondence_runner(VEGETATION_MEASURES)
-delay_statement_checks = _correspondence_runner(DELAY_STATEMENTS)
-shortfall_explanation_checks = _correspondence_runner(SHORTFALL_EXPLANATIONS)
-movement_sign_checks = _correspondence_runner(MOVEMENT_SIGNS)
+stated_word_checks = core._correspondence_runner(STATED_WORDS)
+companion_presence_checks = core._correspondence_runner(COMPANION_PRESENCE)
+publication_state_checks = core._correspondence_runner(PUBLICATION_STATE)
+neutral_voltage_checks = core._correspondence_runner(NEUTRAL_VOLTAGE)
+sighting_link_checks = core._correspondence_runner(SIGHTING_LINKS)
+vegetation_measure_checks = core._correspondence_runner(VEGETATION_MEASURES)
+delay_statement_checks = core._correspondence_runner(DELAY_STATEMENTS)
+shortfall_explanation_checks = core._correspondence_runner(SHORTFALL_EXPLANATIONS)
+movement_sign_checks = core._correspondence_runner(MOVEMENT_SIGNS)
 
 
 def turnaround_station_checks(store: Store, schema: core.Schema) -> list[values.Report]:
