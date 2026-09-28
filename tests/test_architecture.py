@@ -95,6 +95,7 @@ class LayeringTests(unittest.TestCase):
             "data_quality_catalogue",
             "data_quality_conditions",
             "data_quality_core",
+            "data_quality_correspondences",
             "data_quality_counts",
             "data_quality_declared",
             "data_quality_extents",
