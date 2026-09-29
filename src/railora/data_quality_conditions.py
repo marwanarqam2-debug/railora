@@ -125,19 +125,13 @@ CONDITIONAL_LINKS = {
 }
 
 
-def _equivalence_runner(
-    stated: dict[tuple[str, str], tuple[str, bool]],
-) -> core.Runner:
-    return core._paired_runner(stated, core._value_equivalence(stated))
-
-
-status_date_checks = _equivalence_runner(STATUS_DATES)
-status_actor_checks = _equivalence_runner(STATUS_ACTORS)
-scope_target_checks = _equivalence_runner(SCOPE_TARGETS)
-remedial_date_checks = _equivalence_runner(REMEDIAL_DATES)
-area_target_checks = _equivalence_runner(AREA_TARGETS)
-kind_measure_checks = _equivalence_runner(KIND_MEASURES)
-conditional_link_checks = _equivalence_runner(CONDITIONAL_LINKS)
+status_date_checks = core._equivalence_runner(STATUS_DATES)
+status_actor_checks = core._equivalence_runner(STATUS_ACTORS)
+scope_target_checks = core._equivalence_runner(SCOPE_TARGETS)
+remedial_date_checks = core._equivalence_runner(REMEDIAL_DATES)
+area_target_checks = core._equivalence_runner(AREA_TARGETS)
+kind_measure_checks = core._equivalence_runner(KIND_MEASURES)
+conditional_link_checks = core._equivalence_runner(CONDITIONAL_LINKS)
 
 
 # Companion pairs, by the spellings the registers use:
@@ -224,7 +218,7 @@ def approval_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     stated: dict[tuple[str, str], tuple[tuple[str, ...], str, bool]] = {
         ("status", "approved_by"): (("approved",), "nonblank", False)
     }
-    return core._paired_runner(stated, core._word_requires(stated))(store, schema)
+    return core._implication_runner(stated)(store, schema)
 
 
 # (family name, severity, runner) for the conditional

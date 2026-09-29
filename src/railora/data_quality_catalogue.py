@@ -203,6 +203,16 @@ FAMILY_DESCRIPTIONS = {
     "inverted_window_minute": "minute windows closing before they open, corrections before checks",
     "inverted_event_date": "closures, removals or releases dated before the day they follow",
     "measure_order_inverted": "gusts, advance windows or targets stated running backwards",
+    "stated_word_mismatch": "repaired, valid, pass or good words apart from their companion",
+    "companion_presence_mismatch": "companions stated one without the other, a pair one-ended",
+    "publication_state_mismatch": "valid flags apart from the published status or zero problems",
+    "neutral_voltage_mismatch": "neutral sections apart from the zero voltage they declare",
+    "sighting_link_missing": "obstructed sightings naming no crossing, the safety link missing",
+    "vegetation_measure_mismatch": "vegetation heights stated beside kinds that are not vegetation",
+    "turnaround_station_mismatch": "turnaround legs whose from and to stations are not the same",
+    "delay_statement_mismatch": "delays of 5 minutes or more with no reason stated beside them",
+    "shortfall_explanation_missing": "scores below 70, inaccurate checks, no explanation stated",
+    "movement_sign_mismatch": "delivery quantities not positive, issue quantities not negative",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

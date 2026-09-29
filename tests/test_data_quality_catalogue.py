@@ -14,6 +14,7 @@ from railora import data_quality
 from railora.data_quality_amounts import AMOUNT_FAMILIES
 from railora.data_quality_bounds import BOUNDS_FAMILIES
 from railora.data_quality_conditions import CONDITION_FAMILIES
+from railora.data_quality_correspondences import CORRESPONDENCE_FAMILIES
 from railora.data_quality_counts import COUNT_FAMILIES
 from railora.data_quality_extents import EXTENTS_FAMILIES
 from railora.data_quality_gauges import GAUGE_FAMILIES
@@ -290,6 +291,16 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "inverted_window_minute": "warning",
         "inverted_event_date": "warning",
         "measure_order_inverted": "warning",
+        "stated_word_mismatch": "warning",
+        "companion_presence_mismatch": "warning",
+        "publication_state_mismatch": "warning",
+        "neutral_voltage_mismatch": "warning",
+        "sighting_link_missing": "error",
+        "vegetation_measure_mismatch": "warning",
+        "turnaround_station_mismatch": "error",
+        "delay_statement_mismatch": "warning",
+        "shortfall_explanation_missing": "warning",
+        "movement_sign_mismatch": "error",
         "foreign_key": "error",
     }
 
@@ -534,7 +545,7 @@ LEAF_DEPTH = (
     (
         "Implications",
         IMPLICATION_FAMILIES,
-        "foreign_key",
+        "stated_word_mismatch",
         {"exactly_one_link", "at_least_one_link"},
         {
             "status_reason_missing": "no reason",
@@ -542,6 +553,20 @@ LEAF_DEPTH = (
             "at_least_one_link": "none",
             "inverted_window_minute": "before they open",
             "measure_order_inverted": "backwards",
+        },
+    ),
+    (
+        "Correspondences",
+        CORRESPONDENCE_FAMILIES,
+        "foreign_key",
+        {"sighting_link_missing", "turnaround_station_mismatch", "movement_sign_mismatch"},
+        {
+            "stated_word_mismatch": "apart",
+            "companion_presence_mismatch": "without the other",
+            "neutral_voltage_mismatch": "zero",
+            "delay_statement_mismatch": "5 minutes",
+            "shortfall_explanation_missing": "below 70",
+            "movement_sign_mismatch": "not positive",
         },
     ),
 )

@@ -562,6 +562,16 @@ answer partial; warnings never do.
 | `inverted_window_minute` | warning | minute window closing before it opens |
 | `inverted_event_date` | warning | closure/removal/release before the day followed |
 | `measure_order_inverted` | warning | gust, advance window or target running backwards |
+| `stated_word_mismatch` | warning | repaired/valid/pass/good word apart from its companion |
+| `companion_presence_mismatch` | warning | companions stated one without the other |
+| `publication_state_mismatch` | warning | valid flag apart from published status or zero problems |
+| `neutral_voltage_mismatch` | warning | neutral section apart from the zero voltage declared |
+| `sighting_link_missing` | error | obstructed sighting naming no crossing |
+| `vegetation_measure_mismatch` | warning | vegetation height beside a kind that is not vegetation |
+| `turnaround_station_mismatch` | error | turnaround leg whose ends are not the same station |
+| `delay_statement_mismatch` | warning | delay of 5 minutes or more with no reason stated |
+| `shortfall_explanation_missing` | warning | score below 70 or inaccurate check, no explanation |
+| `movement_sign_mismatch` | error | delivery not positive, issue not negative |
 | `foreign_key` | error | SQLite foreign-key violations |
 
 Every family is stated in `by_check` even at zero, and every
@@ -607,7 +617,13 @@ queue (`fourth_worst_family`,
 `fourth_worst_family_share_percent`,
 `worst_four_families_share_percent`,
 `fourth_worst_warning_family_share_percent`,
-`worst_four_error_families_share_percent` and kin), so
+`worst_four_error_families_share_percent` and kin), and the
+fifth family with the worst-five share whole and per
+severity queue (`fifth_worst_family`,
+`fifth_worst_family_share_percent`,
+`worst_five_families_share_percent`,
+`fifth_worst_warning_family_share_percent`,
+`worst_five_error_families_share_percent` and kin), so
 the tail past the podium is stated rather than inferred.
 Implication families judge one direction only -- an
 escalated case owes its reason, a bridge its span, a
@@ -616,7 +632,15 @@ of what it bills -- where the conditional families judge
 the equivalence, and a pair is claimed only where every
 register holding both columns declares the same
 implication, so a structure closure stating its limit
-and an asset inspection owing no findings stay honest. The summary counts (`errors`, `warnings`, `issues`)
+and an asset inspection owing no findings stay honest.
+Correspondence families judge two stated facts that must
+agree -- a valid result exactly a none outcome, a neutral
+section exactly zero volts, a turnaround leg ending where
+it starts, a delivery positive and an issue negative --
+claimed only where every register holding both columns
+declares the same correspondence, so a restored power
+event closed with its restored date kept and a retail
+lease ended beside its end date stay honest. The summary counts (`errors`, `warnings`, `issues`)
 always describe the whole database, whatever `--check`,
 `--table` or `--min-severity` narrowed the findings list to,
 and `partial` follows the error total alone.

@@ -632,72 +632,94 @@ class SeverityRunnerUpTests(SummaryCase):
         )
 
 
-class ThirdFamilyTests(SummaryCase):
-    """The third family and the worst-three share, whole and per queue."""
+class PodiumFamilyTests(SummaryCase):
+    """Third, fourth and fifth families, stated as one place table.
 
-    def test_clean_bundle_states_no_third_family(self) -> None:
-        self.assert_fields(
-            self.summary(),
-            {
-                "third_worst_family": None,
-                "third_worst_family_issues": 0,
-                "third_worst_family_share_percent": 0.0,
-                "worst_three_families_share_percent": 0.0,
-                "third_worst_error_family": None,
-                "third_worst_warning_family": None,
-                "worst_three_error_families_share_percent": 0.0,
-                "worst_three_warning_families_share_percent": 0.0,
-            },
-        )
+    Each place states the same four facts -- clean bundle,
+    empty place, share carried past the earlier places,
+    per-severity queue -- so the places are rows and the
+    judging is stated once, the same reason the summary
+    states its podium once.
+    """
 
-    def test_two_dirty_families_state_no_third(self) -> None:
-        pair = self.scratch_summary(
+    # (place, count word, earlier places)
+    PLACES = (
+        ("third", "three", ("worst", "second_worst")),
+        ("fourth", "four", ("worst", "second_worst", "third_worst")),
+        ("fifth", "five", ("worst", "second_worst", "third_worst", "fourth_worst")),
+    )
+
+    # (place, ddl, rows) with one fewer dirty family than the place.
+    EMPTY_PLACES = (
+        (
+            "third",
             "CREATE TABLE scratch_third_pair (ticket_reference TEXT, note TEXT)",
             "INSERT INTO scratch_third_pair VALUES (' TKT-1', ' '), ('TKT-2', ' ')",
-        )
-        self.assert_fields(
-            pair,
-            {
-                "third_worst_family": None,
-                "third_worst_family_issues": 0,
-                "worst_three_families_share_percent": 100.0,
-            },
-        )
+        ),
+        (
+            "fourth",
+            "CREATE TABLE scratch_fourth_podium (ticket_reference TEXT, note TEXT, owner TEXT)",
+            "INSERT INTO scratch_fourth_podium VALUES (' TKT-1', ' ', ' '), "
+            "('TKT-2', ' ', 'x'), ('TKT-3', ' ', 'y')",
+        ),
+        (
+            "fifth",
+            "CREATE TABLE scratch_fifth_podium (ticket_reference TEXT, note TEXT, "
+            "owner TEXT, cause TEXT)",
+            "INSERT INTO scratch_fifth_podium VALUES (' TKT-1', ' ', ' ', ' '), "
+            "('TKT-2', ' ', 'x', 'fault'), ('TKT-3', ' ', 'y', 'fault')",
+        ),
+    )
 
-    def test_podium_families_carry_the_whole_share(self) -> None:
-        podium = self.scratch_summary(
+    # (place, ddl, rows, total, place share, worst-N share, worst-(N-1) share)
+    CARRIED_SHARES = (
+        (
+            "third",
             "CREATE TABLE scratch_third_podium (ticket_reference TEXT, note TEXT, "
             "owner TEXT, adjustment_bp INTEGER)",
             "INSERT INTO scratch_third_podium VALUES "
             "(' TKT-1', ' ', ' ', 0), ('TKT-2', ' ', 'x', 100), "
             "('TKT-3', ' ', 'y', 100), ('TKT-4', 'n', 'z', 100)",
-        )
-        self.assert_fields(
-            podium,
-            {
-                "worst_family": "blank_annotation",
-                "worst_family_issues": 3,
-                "third_worst_family_issues": 1,
-                "total_issues": 6,
-                "third_worst_family_share_percent": 16.7,
-                "worst_three_families_share_percent": 83.3,
-            },
-        )
-        self.assertNotIn(
-            podium["third_worst_family"],
-            {podium["worst_family"], podium["second_worst_family"]},
-        )
+            6,
+            16.7,
+            83.3,
+            None,
+        ),
+        (
+            "fourth",
+            "CREATE TABLE scratch_fourth_tail (ticket_reference TEXT, note TEXT, "
+            "owner TEXT, adjustment_bp INTEGER, cause TEXT)",
+            "INSERT INTO scratch_fourth_tail VALUES "
+            "(' TKT-1', ' ', ' ', 0, ' '), ('TKT-2', ' ', 'x', 100, 'fault'), "
+            "('TKT-3', ' ', 'y', 100, 'fault'), ('TKT-4', 'n', 'z', 100, 'fault')",
+            7,
+            14.3,
+            85.7,
+            71.4,
+        ),
+        (
+            "fifth",
+            "CREATE TABLE scratch_fifth_tail (ticket_reference TEXT, note TEXT, "
+            "owner TEXT, adjustment_bp INTEGER, cause TEXT)",
+            "INSERT INTO scratch_fifth_tail VALUES "
+            "(' TKT-1', ' ', ' ', 0, ' '), ('TKT-2', ' ', 'x', 100, 'fault'), "
+            "('TKT-3', ' ', 'y', 100, 'fault'), ('TKT-4', 'n', 'z', 100, 'fault')",
+            7,
+            14.3,
+            100.0,
+            85.7,
+        ),
+    )
 
-    def test_third_family_per_severity_queue(self) -> None:
-        mixed = self.scratch_summary(
+    # (place, ddl, rows, per-queue fields)
+    QUEUES = (
+        (
+            "third",
             "CREATE TABLE scratch_third_queues (ticket_reference TEXT, note TEXT, "
             "owner TEXT, cause TEXT)",
             "INSERT INTO scratch_third_queues VALUES "
             "(' TKT-1', ' ', ' ', ' '), ('TKT-2', ' ', 'x', 'fault'), "
             "('TKT-3', ' ', 'y', 'fault')",
-        )
-        self.assert_fields(
-            mixed,
             {
                 "third_worst_error_family": None,
                 "third_worst_error_family_issues": 0,
@@ -707,76 +729,14 @@ class ThirdFamilyTests(SummaryCase):
                 "third_worst_warning_family_share_percent": 20.0,
                 "worst_three_warning_families_share_percent": 100.0,
             },
-        )
-
-
-class FourthFamilyTests(SummaryCase):
-    """The fourth family and the worst-four share, whole and per queue."""
-
-    def test_clean_bundle_states_no_fourth_family(self) -> None:
-        self.assert_fields(
-            self.summary(),
-            {
-                "fourth_worst_family": None,
-                "fourth_worst_family_issues": 0,
-                "fourth_worst_family_share_percent": 0.0,
-                "worst_four_families_share_percent": 0.0,
-                "fourth_worst_error_family": None,
-                "fourth_worst_warning_family": None,
-                "worst_four_error_families_share_percent": 0.0,
-                "worst_four_warning_families_share_percent": 0.0,
-            },
-        )
-
-    def test_three_dirty_families_state_no_fourth(self) -> None:
-        podium = self.scratch_summary(
-            "CREATE TABLE scratch_fourth_podium (ticket_reference TEXT, note TEXT, owner TEXT)",
-            "INSERT INTO scratch_fourth_podium VALUES (' TKT-1', ' ', ' '), "
-            "('TKT-2', ' ', 'x'), ('TKT-3', ' ', 'y')",
-        )
-        self.assert_fields(
-            podium,
-            {
-                "fourth_worst_family": None,
-                "fourth_worst_family_issues": 0,
-                "worst_four_families_share_percent": 100.0,
-            },
-        )
-
-    def test_fourth_family_carries_its_share_past_the_podium(self) -> None:
-        tail = self.scratch_summary(
-            "CREATE TABLE scratch_fourth_tail (ticket_reference TEXT, note TEXT, "
-            "owner TEXT, adjustment_bp INTEGER, cause TEXT)",
-            "INSERT INTO scratch_fourth_tail VALUES "
-            "(' TKT-1', ' ', ' ', 0, ' '), ('TKT-2', ' ', 'x', 100, 'fault'), "
-            "('TKT-3', ' ', 'y', 100, 'fault'), ('TKT-4', 'n', 'z', 100, 'fault')",
-        )
-        self.assert_fields(
-            tail,
-            {
-                "worst_family": "blank_annotation",
-                "fourth_worst_family_issues": 1,
-                "total_issues": 7,
-                "fourth_worst_family_share_percent": 14.3,
-                "worst_four_families_share_percent": 85.7,
-                "worst_three_families_share_percent": 71.4,
-            },
-        )
-        self.assertNotIn(
-            tail["fourth_worst_family"],
-            {tail["worst_family"], tail["second_worst_family"], tail["third_worst_family"]},
-        )
-
-    def test_fourth_family_per_severity_queue(self) -> None:
-        mixed = self.scratch_summary(
+        ),
+        (
+            "fourth",
             "CREATE TABLE scratch_fourth_queues (ticket_reference TEXT, note TEXT, "
             "owner TEXT, cause TEXT, adjustment_bp INTEGER)",
             "INSERT INTO scratch_fourth_queues VALUES "
             "(' TKT-1', ' ', ' ', ' ', 0), ('TKT-2', ' ', 'x', 'fault', 100), "
             "('TKT-3', ' ', 'y', 'fault', 100)",
-        )
-        self.assert_fields(
-            mixed,
             {
                 "fourth_worst_error_family": None,
                 "fourth_worst_error_family_issues": 0,
@@ -785,4 +745,89 @@ class FourthFamilyTests(SummaryCase):
                 "fourth_worst_warning_family_share_percent": 16.7,
                 "worst_four_warning_families_share_percent": 100.0,
             },
-        )
+        ),
+        (
+            "fifth",
+            "CREATE TABLE scratch_fifth_queues (ticket_reference TEXT, note TEXT, "
+            "owner TEXT, cause TEXT, adjustment_bp INTEGER)",
+            "INSERT INTO scratch_fifth_queues VALUES "
+            "(' TKT-1', ' ', ' ', ' ', 0), ('TKT-2', ' ', 'x', 'fault', 100), "
+            "('TKT-3', ' ', 'y', 'fault', 100)",
+            {
+                "fifth_worst_error_family": None,
+                "fifth_worst_error_family_issues": 0,
+                "worst_five_error_families_share_percent": 100.0,
+                "fifth_worst_warning_family": None,
+                "fifth_worst_warning_family_issues": 0,
+                "fourth_worst_warning_family_issues": 1,
+                "worst_five_warning_families_share_percent": 100.0,
+            },
+        ),
+    )
+
+    def word(self, place: str) -> str:
+        return {name: count for name, count, _earlier in self.PLACES}[place]
+
+    def test_clean_bundle_states_no_podium_place(self) -> None:
+        summary = self.summary()
+        for place, count, _earlier in self.PLACES:
+            with self.subTest(place=place):
+                self.assert_fields(
+                    summary,
+                    {
+                        f"{place}_worst_family": None,
+                        f"{place}_worst_family_issues": 0,
+                        f"{place}_worst_family_share_percent": 0.0,
+                        f"worst_{count}_families_share_percent": 0.0,
+                        f"{place}_worst_error_family": None,
+                        f"{place}_worst_warning_family": None,
+                        f"worst_{count}_error_families_share_percent": 0.0,
+                        f"worst_{count}_warning_families_share_percent": 0.0,
+                    },
+                )
+
+    def test_short_podium_states_the_empty_place(self) -> None:
+        for place, ddl, rows in self.EMPTY_PLACES:
+            with self.subTest(place=place):
+                self.tearDown()
+                self.setUp()
+                podium = self.scratch_summary(ddl, rows)
+                self.assert_fields(
+                    podium,
+                    {
+                        f"{place}_worst_family": None,
+                        f"{place}_worst_family_issues": 0,
+                        f"worst_{self.word(place)}_families_share_percent": 100.0,
+                    },
+                )
+
+    def test_place_carries_its_share_past_the_earlier_places(self) -> None:
+        earlier = {name: places for name, _count, places in self.PLACES}
+        previous = {"fourth": "three", "fifth": "four"}
+        for place, ddl, rows, total, share, worst_n, worst_prev in self.CARRIED_SHARES:
+            with self.subTest(place=place):
+                self.tearDown()
+                self.setUp()
+                tail = self.scratch_summary(ddl, rows)
+                fields: dict[str, object] = {
+                    "worst_family": "blank_annotation",
+                    "worst_family_issues": 3,
+                    f"{place}_worst_family_issues": 1,
+                    "total_issues": total,
+                    f"{place}_worst_family_share_percent": share,
+                    f"worst_{self.word(place)}_families_share_percent": worst_n,
+                }
+                if worst_prev is not None:
+                    fields[f"worst_{previous[place]}_families_share_percent"] = worst_prev
+                self.assert_fields(tail, fields)
+                self.assertNotIn(
+                    tail[f"{place}_worst_family"],
+                    {tail[f"{name}_family"] for name in earlier[place]},
+                )
+
+    def test_place_per_severity_queue(self) -> None:
+        for place, ddl, rows, fields in self.QUEUES:
+            with self.subTest(place=place):
+                self.tearDown()
+                self.setUp()
+                self.assert_fields(self.scratch_summary(ddl, rows), fields)
