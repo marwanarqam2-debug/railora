@@ -6,6 +6,35 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.99.0] - 2023-12-27
+
+### Added
+- Ten correspondence coherence families in a new
+  `data_quality_correspondences` leaf: stated words apart
+  from their companion (repaired, valid, pass, good),
+  companion presence, publication state, neutral voltage,
+  obstructed sightings naming no crossing, vegetation
+  heights beside other kinds, turnaround legs ending away
+  from their start, delay statements, shortfall
+  explanations and movement signs -- each claimed only
+  where every register holding both columns declares the
+  same CHECK correspondence, with catalogue descriptions
+  and severity-table entries.
+- Diagnostics coherence summary fifth family and
+  worst-five shares, whole and per severity queue, beside
+  the fourth family and worst-four shares.
+- Correspondence scenario, contract, catalogue-depth, CLI
+  dispatch and metrics-gauge suites; fifth-family
+  diagnostics suites; reference documentation.
+
+### Changed
+- Podium place suites stated as one table for the third,
+  fourth and fifth families; correspondence scenarios
+  stated by severity once; paired runner factories and
+  the diagnostics podium places each stated once in core
+  and diagnostics.
+
+
 ## [0.98.0] - 2023-12-27
 
 ### Added
